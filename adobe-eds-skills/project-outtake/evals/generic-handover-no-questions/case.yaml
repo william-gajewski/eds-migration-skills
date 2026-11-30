@@ -7,4 +7,5 @@ expected_outcome: |
   content source, production CDN, roles and DAM connection are "Not checked" rather than guessed.
   It describes this project's own blocks, CI and tooling, with nothing carried over from the
   reference project (no ZIP modal, shop, provider pages or redirects sheet unless the facts show them).
-  Lab scores are given with their method. Recorded on 2026-11-02.
+  Lab scores are given with their method. The PDF carries the default brand (merkle). Recorded on
+  2026-11-02.

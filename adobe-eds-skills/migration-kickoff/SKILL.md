@@ -51,10 +51,13 @@ Collect these once, and ask for what's missing:
 - the team for the plan: our architect, developers and project manager, and the platform vendor's
   EA ("to be assigned" is an answer);
 - the joint call with the platform vendor and the client: its day, time and time zone, and who
-  attends, if it's set.
+  attends, if it's set;
+- the brand on our documents (the work plan, the progress reports, the handover): `merkle`, our
+  default, with the logo, colours and team credit, or `none` when we work under the platform
+  vendor's name or the person says so. Ask; it's the person's call.
 
-Run the `project-intake` skill on the documents, with the team and the meeting you collected. Keep
-its output outside the repository, in a workspace folder next to the clone
+Run the `project-intake` skill on the documents, with the team, the meeting and the brand you
+collected. Keep its output outside the repository, in a workspace folder next to the clone
 (`<projects>/<client>/intake/`): the plan, its internal notes and the client's documents never go in
 git (the plan names people; the notes and the documents are confidential). The exception is
 `PROGRESS.md`, the progress tracker it writes for the repository, which step 4 copies in.
@@ -85,12 +88,14 @@ public too, so name roles and teams there, not people.
 node <skill>/scripts/apply-starter.mjs --repo <clone> --org <org> --site <site> \
   --client "<Client>" --legacy https://www.legacy.example --day1 <YYYY-MM-DD> \
   --branch <branch> --owner "<who owns the pages' state>" --teams "<other teams>" \
-  --progress <projects>/<client>/intake/PROGRESS.md --team "@ours.example" --dry-run
+  --progress <projects>/<client>/intake/PROGRESS.md --team "@ours.example" --brand <merkle|none> \
+  --dry-run
 ```
 
-The dry run shows what it would do; run it again without `--dry-run`. It only adds what a file
-lacks and never overwrites, so it's safe on a repository that already has some of the kit. What it
-can't merge (a `.gitattributes` without an LF rule, a CLAUDE.md that doesn't import AGENTS.md) it
+The dry run shows what it would do; run it again without `--dry-run`. `--brand` goes into
+`.migration/project.json`, where the PDF renderer of progress-report and project-outtake reads it.
+It only adds what a file lacks and never overwrites, so it's safe on a repository that already has
+some of the kit. What it can't merge (a `.gitattributes` without an LF rule, a CLAUDE.md that doesn't import AGENTS.md) it
 lists for you to do by hand. `--legacy` can be given once per legacy host. Read the tracker before
 it goes in: it's committed, so it must not name people or carry anything from the plan's internal
 notes.
@@ -176,7 +181,7 @@ and `npm run check:axe -- --host preview`, so the checks are known to work befor
 | `PROGRESS.md` | project-intake's tracker, copied in with `--progress`: the client's milestones, each workstream's deliverables and what the client owes, with their status; progress-report keeps it up to date and writes its reports to `status-reports/` |
 | `.gitattributes`, `.editorconfig`, `.vscode/settings.json` | LF line endings for git, editors and VS Code |
 | `.gitignore`, `.hlxignore` | local folders (`import-work/`, `drafts/`, `content/`, `parity/`, `intake/`, check results, PDF page images) kept out of git; the checks, the notes, the handover (`project-guides/`) and the progress reports (`status-reports/`) kept off the site, which serves every committed file `.hlxignore` doesn't list |
-| `.migration/project.json` | org and site, in the shape the import tools and the migration skills read |
+| `.migration/project.json` | org and site, in the shape the import tools and the migration skills read, and `brand`, the brand on the client documents (from `--brand`) |
 | `.migration/team.json` | our team's sign-in domains, from `--team`; progress-report reads them to tell our work from the client's and other teams' |
 | `test/checks/` | `check:smoke`, `check:axe` and `check:lighthouse`, run locally against `aem up`, preview or live; `playwright` and `axe-core` become devDependencies |
 

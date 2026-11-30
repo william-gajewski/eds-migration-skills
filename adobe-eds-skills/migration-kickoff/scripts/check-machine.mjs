@@ -1,7 +1,7 @@
 // Check this machine for what the migration skills and the starter kit need: Node, git and its
-// line-ending and long-path settings, Playwright's Chromium, Chrome (Lighthouse), pandoc and typst
-// (PDFs), the AEM CLI, the Claude Code plugins and a Document Authoring sign-in. It only reads:
-// each fix is printed for you to run. Windows and macOS; Linux mostly works too.
+// line-ending and long-path settings, Playwright's Chromium, Chrome (Lighthouse), pandoc, typst and
+// the PDF brand kit (PDFs), the AEM CLI, the Claude Code plugins and a Document Authoring sign-in.
+// It only reads: each fix is printed for you to run. Windows and macOS; Linux mostly works too.
 //
 // usage: node check-machine.mjs [--json]
 //   exit 1 when something required is missing (a FAIL line), 0 otherwise
@@ -120,10 +120,20 @@ const typst = works('typst') || dirs(pkgs).filter((d) => /Typst\.Typst/i.test(d)
   .flatMap((d) => dirs(path.join(pkgs, d)).map((s) => path.join(pkgs, d, s, 'typst.exe')))
   .find((p) => fs.existsSync(p) && works(p));
 const offPath = (found, cmd) => (found && found !== cmd ? ' (not on this shell\'s PATH; open a new terminal. The PDF scripts find it anyway)' : '');
+const noPdf = 'project-intake, progress-report and project-outtake then write Markdown only, no PDF';
 if (pandoc) add('ok', `pandoc${offPath(pandoc, 'pandoc')}`);
-else add('warn', 'pandoc not found', 'project-intake and project-outtake then write Markdown only, no PDF', pick('winget install JohnMacFarlane.Pandoc', 'brew install pandoc'));
-if (typst) add('ok', `typst${offPath(typst, 'typst')}`);
-else add('warn', 'typst not found', 'project-intake and project-outtake then write Markdown only, no PDF', pick('winget install Typst.Typst', 'brew install typst'));
+else add('warn', 'pandoc not found', noPdf, pick('winget install JohnMacFarlane.Pandoc', 'brew install pandoc'));
+// the PDF template needs typst 0.12 (sticky headings)
+const typstVersion = typst && (version(typst) || '').replace(/^typst\s+/i, '').replace(/\s*\(.*$/, '');
+const [tMajor, tMinor] = (typstVersion || '').split('.').map(Number);
+if (!typst) add('warn', 'typst not found', noPdf, pick('winget install Typst.Typst', 'brew install typst'));
+else if (tMajor === 0 && tMinor < 12) add('warn', `typst ${typstVersion} is too old`, 'the PDF template needs typst 0.12 or later', pick('winget upgrade Typst.Typst', 'brew upgrade typst'));
+else add('ok', `typst ${typstVersion}${offPath(typst, 'typst')}`);
+
+// ---- the PDF template, brands and fonts, in the plugin's shared/pdf/ ----
+const kit = await import('../../shared/pdf/render.mjs').then((m) => m.checkKit(typst)).catch((e) => ({ ok: false, problems: [e.message] }));
+if (kit.ok) add('ok', `PDF brands: ${kit.brands.join(', ')} (default ${kit.defaultBrand})`);
+else add('warn', 'PDF brand kit has problems', `${kit.problems.map((p) => p.replace(/\.$/, '')).join('; ')}. The PDFs of project-intake, progress-report and project-outtake can fail or lose their brand`, 'update the plugin (claude plugin update adobe-eds-skills@wgajewski-skills), or fix shared/pdf/ in your clone');
 
 // ---- AEM CLI and GitHub CLI ----
 const aem = version('aem', ['--version'], WIN);
@@ -212,13 +222,6 @@ if (!installed) {
   } else if (market) {
     add('ok', `wgajewski-skills updates itself${market.lastUpdated ? ` (last ${String(market.lastUpdated).slice(0, 10)})` : ''}`);
   }
-  // the PDF scripts look for the whitepaper template in the plugin cache, whatever its scope
-  const cache = path.join(PLUGINS, 'cache');
-  const template = dirs(cache).flatMap((m) => dirs(path.join(cache, m)).filter((d) => /project-management$/.test(d))
-    .flatMap((p) => dirs(path.join(cache, m, p)).map((v) => path.join(cache, m, p, v, 'templates', 'whitepaper.typ'))))
-    .find((f) => fs.existsSync(f));
-  if (template) add('ok', 'PDF template (aem-project-management\'s whitepaper)');
-  else add('warn', 'PDF template not found', 'the PDFs fall back to pandoc\'s plain layout; it comes with aem-project-management', want[2][3]);
 }
 
 // ---- Document Authoring sign-in: only the expiry is read, never the token ----

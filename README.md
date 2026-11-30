@@ -29,7 +29,7 @@ marketplace's copy in `~/.claude/plugins/marketplaces/wgajewski-skills/`. The sk
   needs 20.19. The boilerplate's CI runs Node 24.
 - `source-parity`: Playwright with Chromium (`npm i --no-save playwright`, then `npx playwright install chromium`).
 - `project-outtake`: Chrome, for local Lighthouse runs.
-- PDFs from `project-intake`, `project-outtake` and `progress-report`: pandoc, typst and the `aem-project-management` plugin, whose whitepaper template they use. Without them you get the Markdown only.
+- PDFs from `project-intake`, `project-outtake` and `progress-report`: pandoc and typst 0.12 or later. Without them you get the Markdown only. The template, the brands and the fonts come with the plugin, in `adobe-eds-skills/shared/pdf/`. The documents carry Merkle's logo and colours and credit the Adobe Drago Team, unless a project's `.migration/project.json` or a document's front matter says `brand: none` (see [its README](adobe-eds-skills/shared/pdf/README.md)).
 - `safe-publish`, `legacy-redirects`, `progress-report` and some `project-outtake` checks: a Document Authoring sign-in (`npx -y github:adobe-rnd/da-auth-helper token`). `progress-report` reads the site's audit log, which needs the site's `author` role or higher (`basic_author` can't read it).
 
 ## Install
@@ -121,7 +121,8 @@ claude plugin install adobe-eds-skills@wgajewski-skills
 - Every collaborator can push to `main`, and every commit there reaches everyone with auto-update
   within a session or two. Work on a branch and merge only what's ready.
 - Every folder in `adobe-eds-skills/` with a `SKILL.md` is a skill (the manifest scans the plugin
-  folder itself, `"skills": ["./"]`).
+  folder itself, `"skills": ["./"]`). `adobe-eds-skills/shared/` has no `SKILL.md`: it holds what
+  several skills use, such as the PDF renderer, template, brands and fonts.
 - After changing a manifest, run `claude plugin validate .` and `claude plugin validate ./adobe-eds-skills`.
   The only expected warning is the missing `version`.
 - `project-intake`, `project-outtake` and `progress-report` have test cases in their `evals/`
@@ -138,3 +139,7 @@ This repository holds skills, not client work. Don't name clients, partners or p
 skills, and don't commit client documents, plans, handovers, tokens or configuration dumps. Test
 cases built on a client's site or documents are kept outside the repository; a folder named
 `private/` is ignored if you need one next to a skill.
+
+The one exception is our own brand: the brand kit in `adobe-eds-skills/shared/pdf/brands/` (Merkle's
+logo and colours) and the team credit it puts on documents (the Adobe Drago Team), with the brand's
+name where the skills pick it (`merkle`).

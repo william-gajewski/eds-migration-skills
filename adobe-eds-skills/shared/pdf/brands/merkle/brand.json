@@ -1,0 +1,15 @@
+{
+  "name": "Merkle",
+  "logo": "logo.svg",
+  "credit": "Prepared by the Adobe Drago Team",
+  "team": "Adobe Drago Team",
+  "colors": {
+    "primary": "#12295D",
+    "accent": "#F23A1D",
+    "text": "#323232",
+    "muted": "#60607D",
+    "rule": "#D6D6DF",
+    "tint": "#F2F2F4"
+  },
+  "fonts": ["Figtree"]
+}

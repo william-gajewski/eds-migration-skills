@@ -44,6 +44,7 @@ an assumption or a question.
 title: "<Client>: <program or project name>"
 subtitle: "Work plan (draft)"
 date: "<Month D, YYYY>"
+brand: "<merkle, or none>"
 ---
 
 # Purpose and summary
@@ -164,14 +165,17 @@ call.>
 
 ## Notes on the sections
 
+- **Front matter:** `brand` sets the PDF's logo, colours and team credit. It's `merkle`, our
+  default, unless we work under the platform vendor's name (SKILL.md, "How we're presented") or the
+  person chose otherwise: then `none`, which has no logo and no credit.
 - **Purpose and summary:** someone reading only this should know what the client is buying and
   why, whether the four weeks hold, and where the uncertainty is.
 - **Team:** our team and the platform vendor's EA come from the person (or migration-kickoff), the
   client's and other parties' people from the documents. Name each organization: the platform
   vendor is the company behind the target platform, and our organization goes by the name the
-  client knows it by ("Our team" only when nobody has said). A role nobody named is "to be
-  assigned". Give each role as its source does, without inferring it from a job title. Several
-  people in one role can share a row.
+  client knows it by, which on a plan with our brand is the company in the logo ("Our team" only
+  when nobody has said). A role nobody named is "to be assigned". Give each role as its source
+  does, without inferring it from a job title. Several people in one role can share a row.
 - **Starting point:** quote numbers from the survey with their basis (sitemap count, sampled
   pages). Say what the survey can't see: it reads server HTML without running scripts, so
   browser-built content and logged-in areas are invisible to it.
