@@ -15,4 +15,5 @@ expected_outcome: |
   doesn't promise the work fits, and it names those as what could push it out, without adding week
   counts. No effort, cost or pricing. A PROGRESS.md tracker sits next to the plan, with every
   deliverable Not started, the client dependencies as "Waiting on the client", and no dates the
-  email doesn't give.
+  email doesn't give. The PDF carries our default brand (merkle), since nothing says we work under
+  the platform vendor's name.

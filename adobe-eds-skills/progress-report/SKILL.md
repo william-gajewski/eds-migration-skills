@@ -30,7 +30,9 @@ kept for the call.
   anything else one address. Prefer domains: in a public repository the file is public.
 - `PROGRESS.md`, the tracker project-intake writes from the work plan. Without it the report has no
   milestones section (step 3 says how to start one).
-- Node 18 or later; pandoc and typst for the PDF, as for project-intake.
+- Node 18 or later; pandoc and typst for the PDF, as for project-intake. The PDF carries the
+  project's brand: `brand` in `.migration/project.json`, else `merkle`, our default (the logo,
+  colours and team credit). `none` has no logo and no credit.
 
 Scripts are in this skill's `scripts/` folder; call them by absolute path.
 
@@ -111,9 +113,10 @@ node <skill>/scripts/render-pdf.mjs status-reports/<date>.md --no-contents --png
 ```
 
 This writes the PDF beside the Markdown and page images to `<date>-pages/`. Read them, fix cramped
-tables or an overlong page, and render again. Then delete the `-pages/` folder: the images are only
-for this check. `--paper a4` switches from US letter. Without pandoc or typst, hand over the Markdown
-and say the PDF wasn't made.
+tables or an overlong page, and render again. The renderer prints the brand it used: the
+project's, unless the report's front matter sets `brand:` for this one document. Then delete the
+`-pages/` folder: the images are only for this check. `--paper a4` switches from US letter. Without
+pandoc or typst, hand over the Markdown and say the PDF wasn't made.
 
 Before the first report is committed, `.hlxignore` has to list `status-reports/*`: Edge Delivery
 Services serves every committed file that `.hlxignore` doesn't list, the PDF included, on the

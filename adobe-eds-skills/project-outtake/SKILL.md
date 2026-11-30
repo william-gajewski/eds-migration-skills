@@ -26,8 +26,9 @@ fails the first time someone checks.
 - For the configuration facts (content source, production CDN, roles, DAM connection), a DA
   sign-in: `npx github:adobe-rnd/da-auth-helper token > /dev/null`. Never print the token. Without
   it those checks come back as "Not checked".
-- Node 18 or later, and Chrome for the Lighthouse runs (or a `PSI_API_KEY`). pandoc and typst for
-  the PDF.
+- Node 18 or later, and Chrome for the Lighthouse runs (or a `PSI_API_KEY`). pandoc and typst 0.12
+  or later for the PDF. The PDF carries the project's brand: `brand` in `.migration/project.json`,
+  else `merkle`, our default (the logo, colours and team credit). `none` has no logo and no credit.
 
 Scripts are in this skill's `scripts/` folder; call them by absolute path. Save the handover where
 the person says, or in `project-guides/` in the repository. Before it's committed there, check that
@@ -104,7 +105,8 @@ node <skill>/scripts/render-pdf.mjs <dir>/<client>-handover.md --png
 This writes the PDF beside the Markdown, which is kept, with a cover and a contents page; add
 `--no-contents` to drop the contents page. With `--png` it writes page images to `<name>-pages/`.
 Read them, fix any cramped tables or overlong sections, and render again. `--paper a4` switches
-from US letter.
+from US letter. The renderer prints the brand it used: the project's, unless the handover's front
+matter sets `brand:` for this one document.
 
 ### 6. Report
 

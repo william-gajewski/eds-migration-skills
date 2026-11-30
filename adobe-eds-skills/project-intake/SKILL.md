@@ -21,9 +21,12 @@ weeks hold, and when everyone meets. Commercial context goes in separate interna
   rarely name them, so they come from the person (migration-kickoff collects them before it runs
   this skill).
 - The joint meeting's day, time and time zone, if it's set.
-- Node 18 or later for the scripts. For the PDF: pandoc and typst (the renderer finds them on PATH,
-  or where winget installs them). The aem-project-management plugin, if installed, provides the
-  whitepaper template.
+- The brand on the plan: `merkle`, our default (the logo, colours and team credit on the cover,
+  header and footer), or `none` when we work under the platform vendor's name or the person says
+  so. migration-kickoff collects it.
+- Node 18 or later for the scripts. For the PDF: pandoc and typst 0.12 or later (the renderer finds
+  them on PATH, or where winget installs them). The template, brands and fonts come with this
+  plugin, in `<skill>/../shared/pdf/`.
 
 Scripts are in this skill's `scripts/` folder; call them by absolute path. Save everything in the
 folder the person names, or `./intake/<client-name>/`.
@@ -101,7 +104,9 @@ Follow `references/plan-template.md`: its skeleton, writing rules and section no
   signal. No effort, cost or pricing, and no week counts added to the factors;
 - every fact cites its source, and anything else is marked as an assumption or a question;
 - the target platform is named, and the plan stays in that model's terms;
-- it's three to seven pages after the cover, the short end for a small site or a thin request.
+- it's three to seven pages after the cover, the short end for a small site or a thin request;
+- its front matter names the brand: `brand: merkle` unless we work under the platform vendor's name
+  or the person chose `none`.
 
 Save it as `<dir>/<client>-work-plan.md`. If the documents hold commercial context or say how the
 delivery is positioned, write that to `<dir>/<client>-internal-notes.md`, as the end of the
@@ -125,8 +130,9 @@ node <skill>/scripts/render-pdf.mjs <dir>/<client>-work-plan.md --no-contents --
 
 This writes the PDF beside the Markdown, which is kept. With `--png` it also writes page images to
 `<name>-pages/`. Read them: check that tables aren't cramped and the length is right, then fix and
-render again. `--paper a4` switches from US letter. If pandoc or typst is missing, the script says
-so; hand over the Markdown and say the PDF wasn't made.
+render again. The renderer prints the brand it used and where it came from: check it's the plan's.
+`--paper a4` switches from US letter. If pandoc or typst is missing, the script says so; hand over
+the Markdown and say the PDF wasn't made.
 
 ### 8. Report
 
@@ -153,7 +159,7 @@ repository's root once there is one; the plan and the notes stay out of it.
 - **How we're presented:** the Team section shows our team as the client knows it. If the documents
   say we work under the platform vendor's name, list our people that way, and put the positioning
   itself in the internal notes. Then the plan doesn't name our company anywhere else either, not
-  even in passing.
+  even in passing, and it carries `brand: none`, so the PDF has no logo or team credit.
 - **Sharing:** the plan is written so it can be shared, but whether and with whom is the person's
   call. The client's documents and the internal notes stay internal. Don't publish or post any of
   it.
