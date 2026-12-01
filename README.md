@@ -12,9 +12,9 @@ Claude Code plugins by William Gajewski, published as a plugin marketplace named
 |:--|:--|
 | `migration-kickoff` | start a project: check the machine, plan with `project-intake`, add the starter kit to the repository (a short AGENTS.md, a dated project log, LF line endings, smoke, accessibility and Lighthouse checks) and record the legacy site's breakpoints, screenshots and scores on day 1 |
 | `project-intake` | turn a client's documents and a quick survey of their site into a work plan the team can share (purpose, team, scope, gaps and questions, a plan against the usual four weeks, meeting cadence; Markdown and PDF), separate internal notes for the commercial context, and a progress tracker (`PROGRESS.md`) for the repository |
-| `source-parity` | measure how closely a migrated page matches the original at each screen width, and find what to change |
+| `source-parity` | measure how closely a migrated page matches the original at each screen width, and find what to change; across many pages, compare what search engines read (title, description, canonical, robots, hreflang, Open Graph, JSON-LD, H1) with the legacy pages |
 | `safe-publish` | preview, publish or restore after checking DA, preview and live, and who saved what, with a backup first |
-| `legacy-redirects` | build, check and upload the redirects sheet without hiding pages that have been migrated |
+| `legacy-redirects` | build, check and upload the redirects sheet without hiding pages that have been migrated; keep legacy URLs the import renamed (`/About_Us.html` is `/about-us`) working, and check the sheet as it will behave after cutover |
 | `progress-report` | write the client's progress report for the week (or any span) before the call: what our team merged and published, from git and the site's audit log, checked on live, with the milestones from `PROGRESS.md` (Markdown and PDF, plus talking points) |
 | `project-outtake` | write one client-facing handover, every claim checked against the repo, the live site, the configuration and Lighthouse |
 
@@ -122,16 +122,24 @@ claude plugin install adobe-eds-skills@wgajewski-skills
   within a session or two. Work on a branch and merge only what's ready.
 - Every folder in `adobe-eds-skills/` with a `SKILL.md` is a skill (the manifest scans the plugin
   folder itself, `"skills": ["./"]`). `adobe-eds-skills/shared/` has no `SKILL.md`: it holds what
-  several skills use, such as the PDF renderer, template, brands and fonts.
+  several skills use, such as the PDF renderer, template, brands and fonts, and the path and URL
+  helpers (`shared/urls/`) of `legacy-redirects` and `source-parity`.
 - After changing a manifest, run `claude plugin validate .` and `claude plugin validate ./adobe-eds-skills`.
   The only expected warning is the missing `version`.
-- `project-intake`, `project-outtake` and `progress-report` have test cases in their `evals/`
-  folders, in the format `claude plugin eval` reads: a fictional client's email, a handover of a
-  public site, and a fictional project's week (a script builds its git history in a throwaway
-  repository; its audit log is an export, and aem.live's own site stands in for its pages). The
-  other skills' test cases ran against a client's live site, so they're kept outside the
-  repository. Keep eval workspaces (outputs, grading) outside it too; `*-workspace/` folders are
-  ignored.
+- `project-intake`, `project-outtake`, `progress-report`, `legacy-redirects` and `source-parity`
+  have test cases in their `evals/` folders, in the format `claude plugin eval` reads: a fictional
+  client's email, a handover of a public site, a fictional project's week (a script builds its git
+  history in a throwaway repository; its audit log is an export, and aem.live's own site stands in
+  for its pages), a fictional site's renamed URLs (offline), and aem.live's own pages compared
+  across its two hosts. The other test cases ran against a client's live site, so they're kept
+  outside the repository. Keep eval workspaces (outputs, grading) outside it too; `*-workspace/`
+  folders are ignored.
+- Every case grants Bash, and `claude plugin eval` refuses that on Windows (Claude Code 2.1.318:
+  "the Windows sandbox is not active on this session"). Run the suite on macOS or Linux, or run a
+  case by hand and grade it against its graders.
+- Scripts have `node:test` tests next to them (`*.test.mjs`), run offline against stand-ins for
+  the sites and APIs: `node --test "adobe-eds-skills/**/*.test.mjs"` (Node 21 or later reads the
+  pattern; on Node 20, list the files).
 
 ## Keep client material out
 

@@ -1,6 +1,6 @@
 ---
 name: source-parity
-description: Measure how closely a rebuilt or migrated page matches the original site it replaces, and find exactly what to change. Captures both pages at chosen widths, matches elements by text to report position, size and type differences, pixel-diffs full-page screenshots, sweeps widths, and reads the original site's own CSS rules with their media queries, so breakpoints and values are copied rather than guessed. Use it whenever someone wants a migrated page (AEM Edge Delivery Services, any CMS or framework rebuild) to match, look the same as, or be pixel-perfect with the legacy, source, old or live site; asks why a page looks different on phones, tablets or desktop; wants the source's breakpoints, font sizes or spacing; or needs evidence of parity before publishing, even if they never say "parity".
+description: Measure how closely a rebuilt or migrated page matches the original site it replaces, and find exactly what to change. Captures both pages at chosen widths, matches elements by text, pixel-diffs full-page screenshots and reads the original's CSS rules with their media queries, so breakpoints and values are copied rather than guessed. Across many pages it also compares what search engines read (status, title, description, canonical, robots, hreflang, Open Graph, JSON-LD types, H1). Use it whenever someone wants a migrated page (AEM Edge Delivery Services, any CMS or framework rebuild) to match, look the same as, or be pixel-perfect with the legacy, source, old or live site; asks why a page looks different on phones, tablets or desktop; wants the source's breakpoints, font sizes or spacing; asks whether titles, descriptions, canonicals or structured data survived the migration; or needs evidence of parity before publishing, even if they never say "parity".
 ---
 
 # Source parity
@@ -23,7 +23,8 @@ content changes, then measure again.
   - what visitors see: live.
 - Node 20 or later (Playwright needs it), and Playwright in the project. It's an optional
   dependency, so it doesn't need to be in package.json: `npm i --no-save playwright && npx
-  playwright install chromium`. The migration starter kit makes it a devDependency.
+  playwright install chromium`. The migration starter kit makes it a devDependency. The SEO
+  comparison (`seo.mjs`) needs Playwright only for `--render`.
 - Run the scripts from the project root: they load Playwright from the current directory's
   `node_modules` (or from `PARITY_NODE_MODULES`). They live in this skill's `scripts/` folder, so
   call them by absolute path.
@@ -133,6 +134,53 @@ End with:
 
 When the work is going into a pull request, the before and after tables are the evidence.
 
+## What search engines read, page by page
+
+A page can match to the pixel and still lose what ranks it: its title, description, canonical or
+structured data. Before a batch is published, and again before cutover, compare what a crawler
+reads on each migrated page with the legacy page. No browser needed.
+
+```bash
+node <skill>/scripts/seo.mjs --ours https://main--site--org.aem.page --paths batch-3.txt --out parity/seo-batch-3
+node <skill>/scripts/seo.mjs --ours https://main--site--org.aem.live --index --out parity/seo-site
+node <skill>/scripts/seo.mjs --ours https://main--site--org.aem.page --source-urls catalog/urls-all.json --limit 200
+node <skill>/scripts/seo.mjs --ours <our url> --source <legacy url>        # one page
+```
+
+- **Which pages:** `--paths` (a file with one path per line, or `about-us,news/`: in Git Bash
+  leave out the leading slash), `--index` (every page in our query index, which lists published
+  pages), `--source-urls` (legacy URLs from any file: a sitemap, the site catalog's
+  `urls-all.json`), or `--pairs` (a file with ours and source columns). `--limit N` takes the
+  first N.
+- **Which legacy URL:** legacy-redirects' config (`.migration/redirects.config.json`, or `--map`)
+  maps our paths to legacy URLs through its sources and its renamed-URL file, so `/about-us` is
+  compared with `/About_Us.html`. Without the config: `--source <legacy origin>` and the same
+  paths.
+- **`--render`** reads each page after its scripts ran (Playwright): for a legacy site that writes
+  its head in the browser, or turns scripts away (403, 429). Slower; two pages at a time.
+
+It compares the status, title, description, canonical path, robots (meta tag and header),
+hreflang, Open Graph title, description and image, the Twitter card, the JSON-LD types and the
+H1, and writes `report.md` (a table per signal, what to fix first, patterns), `report.json` (every
+value) and `pages.csv` (one row per difference, for a spreadsheet).
+
+- **Fix first:** our pages that don't answer 200, pages that became noindex, canonicals that point
+  elsewhere, missing titles.
+- **Patterns** name the fixes that cover many pages at once: a suffix every legacy title has
+  (`html-title:suffix` in the bulk metadata sheet adds it to `<title>`; `title:suffix` to the Open
+  Graph and Twitter titles too), descriptions the platform took from the first paragraph because
+  the metadata had none, hreflang that left the head, JSON-LD that didn't come along.
+- Fix content in DA: the page's metadata block, or the bulk metadata sheet for a section (page
+  metadata wins over the sheet). Then run the same command again.
+
+Not differences:
+- `X-Robots-Tag: noindex` on `*.aem.page` and `*.aem.live`: the platform sends it on its own hosts
+  (it isn't counted). Check the production domain after cutover.
+- The canonical's host: read on the platform's own hosts, ours names that host (seen on
+  2026-12-01). Only paths are compared.
+- No `<html lang>` in our raw HTML: the boilerplate sets it in the browser (`--render` shows it);
+  `html-lang` metadata puts it in the HTML.
+
 ## What not to fix
 
 - **Source quirks.** Old sites have gaps between their own breakpoints: for example tablet rules
@@ -152,4 +200,5 @@ project. It covers:
 - every known false positive (lazy images, gzip, matching artifacts, fonts);
 - CSS techniques that keep pixel-level matches stable;
 - notes for Edge Delivery Services projects: test drafts, art-directed images, header and footer
-  fragments, local vs preview vs live.
+  fragments, local vs preview vs live;
+- the SEO comparison: raw HTML or rendered, the platform's defaults, what each signal compares.

@@ -1,0 +1,23 @@
+{
+  "org": "acme",
+  "site": "www",
+  "ref": "main",
+  "sources": [
+    {
+      "prefix": "/partners",
+      "origin": "https://partners.acme.example"
+    },
+    {
+      "prefix": "",
+      "origin": "https://www.acme.example"
+    }
+  ],
+  "fragments": [],
+  "sheets": [],
+  "force": {},
+  "ignore": [
+    "^/(modals|fragments)/",
+    "^/drafts/"
+  ],
+  "sheet": "/redirects.json"
+}

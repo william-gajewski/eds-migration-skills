@@ -90,6 +90,9 @@
   // ---- Text ----
   set text(font: brand.fonts, size: fontsize, fill: c.text, lang: lang, region: region)
   set par(leading: 0.72em, justify: true)
+  // list items are ragged-right: host names and paths in a short justified line leave wide gaps
+  show list: set par(justify: false)
+  show enum: set par(justify: false)
   set heading(numbering: sectionnumbering)
   show raw: set text(font: mono)
 
