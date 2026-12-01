@@ -44,6 +44,20 @@ private share links or credentials.]
 |:------------------|:--------------|:----------------|
 | [Role only] | [Week] | [Short impact, no person or OOO details] |
 
+# Attention required
+
+List the most important items first. Use **BLOCKER** for a decision/data gap preventing reliable
+confirmation or a required role without confirmed coverage; **HIGH RISK** for an evidenced likely
+conflict with no confirmed mitigation; and **WATCH** for a plausible, conditional concern needing
+follow-up. Do not overstate uncertain issues. For each point, give evidence, project impact and
+next action/owner. If none apply, write "No blockers, high risks or watch items identified."
+
+### [BLOCKER] [Short, specific issue]
+
+- **Evidence:** [What the source confirms or cannot confirm.]
+- **Project impact:** [Milestone, work or decision affected; confirmed or conditional.]
+- **Next action:** [What needs to happen and owner, if known.]
+
 # Decisions needed
 
 - [Decision] — [why it is needed; owner if known].

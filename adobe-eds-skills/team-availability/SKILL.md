@@ -57,6 +57,12 @@ rewriting an unchanged intake plan.
   and time zone with each attendee's workdays and working hours in their own time zone. Flag
   conflicts or missing details. Never infer a meeting time or working hours from where someone
   lives.
+- Prioritize issues by impact and certainty. Use **BLOCKER** when missing or conflicting
+  information prevents a reliable availability decision, or a required role has no confirmed
+  coverage for planned work. Use **HIGH RISK** when evidence shows a likely capacity or schedule
+  conflict on planned work and no mitigation is confirmed. Use **WATCH** for a plausible concern
+  that depends on an unconfirmed assumption or needs follow-up but is not yet a demonstrated
+  blocker. Do not label every absence or unknown as a blocker; explain uncertainty honestly.
 
 ## Write the internal report
 
@@ -70,11 +76,15 @@ circulate it by default.
 
 Follow [availability report template](./references/availability-report-template.md). Make it easy
 to scan: use short, plain-language tables for comparable staffing, absence-impact, meeting-check
-and anonymized shared-plan records. Keep the overall finding, source limitations and decisions in
-brief prose or bullets; do not turn explanations or action lists into tables. Keep table cells
-concise, avoid wide tables and long paragraphs in cells, and use bullets or prose when a table
-would have only one item or make the information harder to read. Include:
+and anonymized shared-plan records. Keep the overall finding, source limitations, decisions and
+blocker/alarm points in brief prose or bullets; do not turn explanations or action lists into
+tables. Keep table cells concise, avoid wide tables and long paragraphs in cells, and use bullets
+or prose when a table would have only one item or make the information harder to read. Include:
 
+- an **Attention required** section after **What could move the shared plan** and before
+  **Decisions needed**, ordered BLOCKER, HIGH RISK, then WATCH. For each point, state the evidence,
+  the specific project/schedule impact, and the next action and owner if known. Distinguish
+  confirmed impact from conditional risk. If there are no such points, say so explicitly;
 - the intake plan and roster/availability sources reviewed, their last-verified dates, and any
   freshness or access limitations;
 - a role-by-role result with the person and team side where known, confirmed or proposed status,
