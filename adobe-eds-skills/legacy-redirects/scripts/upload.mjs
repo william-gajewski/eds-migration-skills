@@ -33,7 +33,7 @@ function diff(from, to) {
 export async function upload(file, opts = {}, log = console.log) {
   if (!file || !fs.existsSync(file)) throw new Error('usage: node upload.mjs <path to the built redirects.json> [--apply]');
   let conf = { sheet: '/redirects.json' };
-  try { conf = loadConf(opts); } catch (e) { if (opts.config) throw e; }
+  try { conf = loadConf(opts); } catch (e) { if (opts.config || e.code !== 'NO_CONFIG') throw e; }
   const site = detectSite(opts, conf);
   const auth = { Authorization: `Bearer ${loadToken()}` };
   const rows = rowsOf(JSON.parse(fs.readFileSync(file, 'utf8')));

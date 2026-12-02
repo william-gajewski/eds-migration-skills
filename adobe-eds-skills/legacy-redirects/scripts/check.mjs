@@ -3,12 +3,15 @@
 // redirect row wins over a page at the same path, so the page can't be reached).
 //
 // usage: node check.mjs [--config .migration/redirects.config.json] [--host live|preview]
-//          [--file <sheet.json>] [--org o --site s --ref main] [--no-status]
+//          [--file <sheet.json>] [--org o --site s --ref main] [--no-status] [--cutover]
 //   --host: whose sheet, destinations and pages to check (default live)
 //   --file: check a sheet that isn't published yet (build.mjs's output) against that host
 //   exit code: 0 when every row is fine, 1 when one has a problem (or the check failed)
 //   --no-status: skip the published-page check (it needs a DA sign-in, and takes about a minute
 //   per 500 rows: the admin API allows about 10 requests a second)
+//   --cutover: check the sheet as it will behave once config "cutoverOrigins" serve this site: a
+//   row to one of them is a row to this site, so it can loop, chain or land on a missing page.
+//   Without it, such rows are only counted.
 import fs from 'node:fs';
 import {
   UA, adminFetch, detectSite, iso, isMain, loadConf, loadToken, parseArgs, pool, run, siteFetch,
@@ -24,11 +27,13 @@ const sitePath = (value, hosts) => {
 };
 
 export async function check(opts = {}, log = console.log) {
-  let conf = { sheet: '/redirects.json' };
-  try { conf = loadConf(opts); } catch (e) { if (opts.config) throw e; }
+  let conf = { sheet: '/redirects.json', cutoverOrigins: [] };
+  try { conf = loadConf(opts); } catch (e) { if (opts.config || e.code !== 'NO_CONFIG') throw e; }
   const site = detectSite(opts, conf);
   const host = opts.host === 'preview' ? site.preview : site.live;
-  const hosts = new Set([new URL(site.live).host, new URL(site.preview).host, ...(conf.ownOrigins || []).map((o) => new URL(o).host)]);
+  const cut = new Set((conf.cutoverOrigins || []).map((o) => new URL(o).host));
+  if (opts.cutover && !cut.size) throw new Error('--cutover needs "cutoverOrigins" in the config: the origins that serve this site after cutover, e.g. ["https://www.acme.example"]');
+  const hosts = new Set([new URL(site.live).host, new URL(site.preview).host, ...(conf.ownOrigins || []).map((o) => new URL(o).host), ...(opts.cutover ? cut : [])]);
   const token = opts['no-status'] ? null : loadToken({ optional: true });
   const tier = opts.host === 'preview' ? 'preview' : 'live';
   let rows;
@@ -44,16 +49,21 @@ export async function check(opts = {}, log = console.log) {
   }
   const sources = new Set(rows.map((x) => sitePath(x.Source, hosts)));
   const problems = {
-    self: [], broken: [], chain: [], hides: [], unchecked: [],
+    self: [], broken: [], chain: [], hides: [], unchecked: [], cutover: [],
   };
 
   await pool(rows, 6, async (row) => {
     const src = sitePath(row.Source, hosts);
     const dest = String(row.Destination || '');
     const destPath = sitePath(dest, hosts);
+    let onCut = false;
+    try { onCut = cut.has(new URL(dest, 'https://this.site').host); } catch (e) { /* not a URL */ }
+    if (onCut) problems.cutover.push(row);
     if (destPath !== null && destPath === src) { problems.self.push(row); return; }
     if (destPath !== null && sources.has(destPath)) problems.chain.push(row);
-    const url = destPath !== null && dest.startsWith('/') ? `${host}${dest}` : dest;
+    // after cutover, a cutover origin is this site: fetch the destination here
+    let url = destPath !== null && dest.startsWith('/') ? `${host}${dest}` : dest;
+    if (opts.cutover && onCut) url = `${host}${encodeURI(destPath)}`;
     const res = await siteFetch(url, { headers: UA }).catch(() => ({ status: 0, url }));
     if (res.status !== 200) problems.broken.push({ ...row, status: res.status, final: res.url || url });
     if (res.body?.cancel) res.body.cancel();
@@ -72,8 +82,13 @@ export async function check(opts = {}, log = console.log) {
     }
   });
 
-  log(`${label}: ${rows.length} rows`);
-  log(`- redirect to themselves (do nothing; drop them): ${problems.self.length}`);
+  log(`${label}: ${rows.length} rows${opts.cutover ? `, checked as after cutover (${[...cut].join(', ')} serve this site)` : ''}`);
+  if (cut.size && !opts.cutover) {
+    log(`- point at an origin that serves this site after cutover (they loop or land on a missing page then; --cutover checks them as they will be): ${problems.cutover.length}`);
+    problems.cutover.slice(0, 20).forEach((x) => log(`    ${x.Source} -> ${x.Destination}`));
+    if (problems.cutover.length > 20) log(`    ... and ${problems.cutover.length - 20} more`);
+  }
+  log(`- redirect to themselves (do nothing; drop them${opts.cutover ? '; after cutover, these loop' : ''}): ${problems.self.length}`);
   problems.self.forEach((x) => log(`    ${x.Source}`));
   log(`- destination doesn't load (visitors land on an error): ${problems.broken.length}`);
   problems.broken.forEach((x) => log(`    ${x.Source} -> ${x.Destination}: ${x.status}${x.final && x.final !== x.Destination ? ` at ${x.final}` : ''}`));

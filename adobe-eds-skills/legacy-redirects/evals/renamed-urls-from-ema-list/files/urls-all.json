@@ -1,0 +1,14 @@
+{
+  "generated": "2026-11-30T10:00:00Z",
+  "origin": "https://www.acme.example",
+  "urls": [
+    "https://www.acme.example/",
+    "https://www.acme.example/About_Us.html",
+    "https://www.acme.example/News/",
+    "https://www.acme.example/contact",
+    "https://www.acme.example/Careers.html",
+    "https://www.acme.example/files/brochure.pdf",
+    "https://www.acme.example/Team_Page.html",
+    "https://partners.acme.example/Claims_Form.html"
+  ]
+}

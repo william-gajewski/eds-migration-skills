@@ -7,6 +7,7 @@
 3. A worked example
 4. The report, section by section
 5. What the scripts call, and the platform's limits
+6. The renamed-URL file
 
 ## 1. The config file
 
@@ -32,7 +33,9 @@ version; edit it from there.
     "/help": { "to": "/", "why": "the legacy /help is its home page" }
   },
   "ignore": ["^/(modals|fragments)/", "^/drafts/"],
-  "sheet": "/redirects.json"
+  "sheet": "/redirects.json",
+  "renamed": ".migration/renamed.json",
+  "cutoverOrigins": ["https://www.acme.example"]
 }
 ```
 
@@ -51,6 +54,8 @@ version; edit it from there.
 | `index` | `/query-index.json` | the index that lists the site's pages. It must include every published page, so use the metadata index rather than a search index that excludes sections. |
 | `bulkMetadata` | `/metadata.json` | the bulk metadata sheet (for nav and footer fragments); `false` to skip it |
 | `ownOrigins` | `[]` | other origins that are this site (a production domain): absolute links to them count as internal |
+| `renamed` | none | the renamed-URL file (section 6), relative to the project root. `renamed.mjs` writes it and sets this key. |
+| `cutoverOrigins` | `[]` | origins that serve this site after cutover while they're a legacy origin now (the production domain). Rows to them are listed in the build report; `check.mjs --cutover` checks them as this site. Not the same as `ownOrigins`, which counts links to an origin as internal today. |
 
 ## 3. A worked example
 
@@ -74,27 +79,38 @@ this sheet is published".
 ## 4. The report, section by section
 
 - **Header.** Pages and fragments read, link targets found, how many 404, and the new sheet's row
-  count against live's. It also says whether DA's sheet has the same rows as live.
+  count against live's. It also says whether DA's sheet has the same rows as live, how the renamed
+  URLs came out, and how many rows point at a cutover origin.
 - **Dropped rows.** For each: the path, its old destination, why it drops ("has a DA document", or
   "the legacy page returns 404: fix the link"), and whether the page is published. "NO" means the URL
   404s on live once the sheet is published. A row alone also has an entry in the admin status, so
   only a real source document counts as published.
-- **New and changed rows.**
+- **New and changed rows.** A row to one of our pages that isn't published is marked: it leads to a
+  404 until that page is published with the sheet.
 - **Links to pages that exist in DA but aren't published.** They 404 on live now and get no row,
   because a DA document exists. Publish the pages, or force rows for them.
 - **Links whose legacy page doesn't exist either.** A row would only move the 404 to the legacy
   site; fix the link.
-- **Absolute links to the legacy site for pages this site has.** Make them relative paths.
+- **Links written the legacy way to pages this site has.** `/x.html`, `/X` or `/x/` where `/x` is a
+  page: each gets a row to the page; change the link to the page's own path.
+- **Absolute links to the legacy site for pages this site has.** Make them relative paths. A legacy
+  URL whose path changed (`/About_Us.html`) is matched to our page through the renamed-URL file.
+- **Renamed legacy URLs** (with `renamed`): to our page, to the legacy page (linked here before its
+  page is in DA), waiting for their page, and conflicts: a renamed URL whose own path is a page here,
+  which a row would hide.
+- **Rows that break at cutover** (with `cutoverOrigins`): rows whose destination is on a cutover
+  origin. After cutover a row to the same path loops, and one to another path lands on whatever
+  this site has there.
 
 ## 5. What the scripts call, and the platform's limits
 
 | Call | Used for |
 |---|---|
 | `GET <live>/query-index.json`, `/metadata.json`, `<sheet>` | pages, fragments, the current sheet |
-| `GET <live or preview><page>.plain.html` | links |
+| `GET <live or preview><page>.plain.html` (`<folder>/index.plain.html` for a folder's page) | links |
 | `HEAD <live><path>` with redirects not followed | which links 404 |
 | `GET <legacy origin><path>` (following redirects) | whether the legacy page exists, and where it goes |
-| `HEAD admin.da.live/source/<org>/<site><path>.html` (and `/index.html`) | whether a DA document exists |
+| `HEAD admin.da.live/source/<org>/<site><path>.html` (and `/index.html`) | whether a DA document exists (build.mjs, and renamed.mjs for each destination) |
 | `GET admin.da.live/source/<org>/<site>/redirects.json` | DA's copy of the sheet |
 | `GET admin.hlx.page/status/<org>/<site>/<ref><path>` | whether a page is published (or previewed) |
 | `POST admin.da.live/source/...` (multipart, field `data`) and `POST admin.hlx.page/preview/...` | upload and preview (upload.mjs only) |
@@ -112,3 +128,44 @@ Limits (https://www.aem.live/docs/limits):
 
 DA's own API has no published limit. The build treats any DA answer other than 200 or 404 as a
 failure, because reading it as "no document" would keep a row over a page.
+
+## 6. The renamed-URL file
+
+`renamed.mjs` writes it (default `.migration/renamed.json`) and points the config's `renamed` at it.
+Commit it: it's the record of every legacy URL whose path changed, and where each one goes.
+
+```json
+{
+  "generated": "2026-12-01T12:00:00.000Z",
+  "inputs": ["list: exports/ema-changed-paths.md", "urls: catalog/urls-all.json"],
+  "rows": [
+    { "source": "/About_Us.html", "destination": "/about-us", "legacy": "https://www.acme.example/About_Us.html", "from": "list" },
+    { "source": "/News", "destination": "/news/", "legacy": "https://www.acme.example/News", "from": "rule" },
+    { "source": "/News/", "destination": "/news/", "legacy": "https://www.acme.example/News/", "from": "rule" },
+    { "source": "/partners/Claims_Form.html", "destination": "/partners/claims-form", "legacy": "https://partners.acme.example/Claims_Form.html", "from": "rule" }
+  ]
+}
+```
+
+- `source`: the legacy path as a request arrives here, decoded, with case, `.html` and a trailing
+  slash kept: a row's source. A section from another legacy host gets its config prefix
+  (`/partners/...`).
+- `destination`: our page's path; a folder's page ends in `/`.
+- `legacy`: the legacy URL, the row's destination while our content links to it before its page
+  is in DA.
+- `from`: `list` (Experience Modernization Agent's list, which wins) or `rule` (the naming rule).
+
+**The naming rule.** Experience Modernization Agent documents it as: lower case, `.html` removed, a
+trailing `/` becomes `index`, other characters (spaces, underscores) become hyphens. Where it says
+nothing, the script follows the platform's document names: only a-z, 0-9 and `-`, a run of other
+characters as one hyphen, none at either end, accents dropped. Only `.html` is removed, so
+`/page.php` becomes `/page-php`. That can be wrong for an edge case, which is why every destination
+is checked in DA; for one the rule names wrongly, pass Experience Modernization Agent's list.
+
+**Not added:** URLs with a query string (a sheet row matches the path only), files rather than pages
+(PDFs, images), URLs on origins that aren't legacy sources in the config, and rows whose
+destination isn't a page path here (put those in `force`). A source that is also forced keeps its
+forced row.
+
+`renamed.mjs` reads the inputs again on every run and replaces the file; its report says what's new,
+changed and gone against the last one.
