@@ -2,11 +2,12 @@
 // progress-report's reports and project-outtake's handover. Each of those skills has a
 // scripts/render-pdf.mjs that calls cli() here, so their commands stay as they were.
 //
-// pandoc turns the Markdown into typst with template.typ, in a scratch copy beside the Markdown
-// that starts with the brand and the options, and typst writes the PDF with the fonts in fonts/
-// (and in the brand's own fonts/, if it has one). The scratch files are deleted; the Markdown is
-// kept. Pandoc reads it without "smart" typography, so "--" in host names
-// (main--site--org.aem.live) stays two hyphens.
+// pandoc reads the Markdown into its JSON form, escapeMarkers() fixes what pandoc's typst writer
+// would leave for typst to misread, and pandoc turns that into typst with template.typ, in a
+// scratch copy beside the Markdown that starts with the brand and the options. typst writes the
+// PDF with the fonts in fonts/ (and in the brand's own fonts/, if it has one). The scratch files
+// are deleted; the Markdown is kept. Pandoc reads it without "smart" typography, so "--" in host
+// names (main--site--org.aem.live) stays two hyphens.
 //
 // The brand (logo, colours, team credit) is the first that's set of: --brand, the front matter's
 // brand, the brand in the nearest .migration/project.json (from the Markdown's folder up to the
@@ -23,6 +24,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from '../script/script.mjs';
 
 export const DEFAULT_BRAND = 'merkle';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -30,24 +32,10 @@ export const BRANDS = path.join(HERE, 'brands');
 const FONTS = path.join(HERE, 'fonts');
 const TEMPLATE = path.join(HERE, 'template.typ');
 const COLORS = ['primary', 'accent', 'text', 'muted', 'rule', 'tint'];
-const FLAGS = new Set(['no-contents', 'break-sections', 'png']);
+// options that never take a value, so `--png report.md` keeps report.md as the file
+const FLAGS = ['no-contents', 'break-sections', 'png'];
 const USAGE = 'usage: node render-pdf.mjs <file.md> [<file.pdf>] [--brand <name>] [--paper us-letter|a4] [--no-contents] [--break-sections] [--png]';
 const BS = String.fromCharCode(92);
-
-function parseArgs(argv) {
-  const opts = {};
-  const pos = [];
-  for (let i = 0; i < argv.length; i += 1) {
-    const a = argv[i];
-    if (a.startsWith('--')) {
-      const eq = a.indexOf('=');
-      const key = eq > -1 ? a.slice(2, eq) : a.slice(2);
-      if (eq > -1) opts[key] = a.slice(eq + 1);
-      else if (!FLAGS.has(key) && i + 1 < argv.length && !argv[i + 1].startsWith('--')) { opts[key] = argv[i + 1]; i += 1; } else opts[key] = true;
-    } else pos.push(a);
-  }
-  return { opts, pos };
-}
 
 const works = (cmd) => {
   const r = spawnSync(cmd, ['--version'], { encoding: 'utf8' });
@@ -65,6 +53,34 @@ export function findTools() {
     typst = dirs(pkgs).filter((d) => /Typst\.Typst/i.test(d)).flatMap(dirs).map((d) => path.join(d, 'typst.exe')).find((p) => fs.existsSync(p) && works(p));
   }
   return { pandoc, typst };
+}
+
+// pandoc's typst writer escapes a list marker that starts a paragraph (\1. text), but not one that
+// starts a table cell, a list item, a footnote, a definition or a link's text: there it writes
+// [1. text], and typst reads "1. ", "- ", "+ ", "= " or "/ " at the start of that content as a
+// list, a heading or a term. A table cell "1. Mobilize" became a numbered list and wrapped onto
+// two lines (pandoc 3.12.1, typst 0.15.1, checked 2026-12-02). So in pandoc's JSON, where the first
+// word of a block of text (a paragraph, a cell, a list item) or of a link's text is such a marker,
+// it becomes typst with the escape pandoc uses at a paragraph's start. Returns the node, changed in
+// place.
+const MARKER = /^(?:\d+\.|[-+/]|=+)$/;
+const WORD_END = new Set(['Space', 'SoftBreak', 'LineBreak']);
+export function escapeMarkers(node) {
+  if (Array.isArray(node)) {
+    node.forEach(escapeMarkers);
+    return node;
+  }
+  if (!node || typeof node !== 'object') return node;
+  // a Link is [attributes, text, target]
+  const inlines = node.t === 'Para' || node.t === 'Plain' ? node.c : node.t === 'Link' && node.c[1];
+  if (Array.isArray(inlines)) {
+    const [first, next] = inlines;
+    if (first && first.t === 'Str' && MARKER.test(first.c) && (!next || WORD_END.has(next.t))) {
+      inlines[0] = { t: 'RawInline', c: ['typst', `${BS}${first.c}`] };
+    }
+  }
+  Object.values(node).forEach(escapeMarkers);
+  return node;
 }
 
 // the front matter's top-level "key: value" lines, which is enough for the title and the brand: a
@@ -105,7 +121,8 @@ export function projectBrand(dir) {
 export const listBrands = () => dirs(BRANDS).map((d) => path.basename(d))
   .filter((n) => fs.existsSync(path.join(BRANDS, n, 'brand.json'))).sort();
 
-// "false", "no", "off" and "null" in front matter or a flag mean no brand
+// YAML's false ("false", "no", "off") and null ("null", "~"), in front matter or --brand, mean no
+// brand
 const brandName = (value) => {
   const n = String(value).trim().toLowerCase();
   return ['false', 'no', 'off', 'null', '~'].includes(n) ? 'none' : n;
@@ -184,7 +201,7 @@ export function checkKit(typst = findTools().typst) {
 }
 
 export function cli(argv = process.argv.slice(2)) {
-  const { opts, pos } = parseArgs(argv);
+  const { opts, pos } = parseArgs(argv, { flags: FLAGS });
   const md = pos[0] && path.resolve(pos[0]);
   if (!md || !fs.existsSync(md) || opts.brand === true) {
     console.error(USAGE);
@@ -228,22 +245,34 @@ export function cli(argv = process.argv.slice(2)) {
   const logo = brand.logo && path.join(cwd, `${tag}-logo${path.extname(brand.logo).toLowerCase()}`);
   const typ = path.join(cwd, `${tag}.typ`);
   // --columns=30: pipe tables take the full width, their columns shared by the separator's dashes
-  // (pandoc does that only for tables with a line longer than --columns)
-  const vars = ['-V', `template=${path.basename(scratch)}`, '-V', `papersize=${opts.paper || 'us-letter'}`, '-V', 'fontsize=10pt', '--columns=30'];
+  // (pandoc's reader does that only for tables with a line longer than --columns)
+  const columns = '--columns=30';
+  const vars = ['-V', `template=${path.basename(scratch)}`, '-V', `papersize=${opts.paper || 'us-letter'}`, '-V', 'fontsize=10pt', columns];
   const env = { ...process.env, TYPST_FONT_PATHS: brand.fontDirs.join(path.delimiter) };
+  // pandoc's JSON of a long document can pass spawnSync's 1 MB default
+  const pandocRun = (args, input) => spawnSync(pandoc, args, { cwd, env, encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 });
+  const failed = (p) => {
+    console.error(`pandoc failed (${p.status}):\n${(p.stderr || (p.error && p.error.message) || '').trim()}`);
+    process.exitCode = p.status || 1;
+  };
   try {
     fs.writeFileSync(scratch, scratchTemplate(brand, logo && path.basename(logo), opts));
     if (logo) fs.copyFileSync(brand.logo, logo);
-    const r = spawnSync(pandoc, [path.basename(md), '-f', 'markdown-smart', '-o', pdf, `--pdf-engine=${typst}`, ...vars], { cwd, env, encoding: 'utf8' });
+    const read = pandocRun([path.basename(md), '-f', 'markdown-smart', '-t', 'json', columns]);
+    if (read.status !== 0) {
+      failed(read);
+      return;
+    }
+    const json = JSON.stringify(escapeMarkers(JSON.parse(read.stdout)));
+    const r = pandocRun(['-f', 'json', '-o', pdf, `--pdf-engine=${typst}`, ...vars], json);
     if (r.status !== 0) {
-      console.error(`pandoc failed (${r.status}):\n${(r.stderr || '').trim()}`);
-      process.exitCode = r.status || 1;
+      failed(r);
       return;
     }
     // page images to look at (no PDF viewer needed): pandoc writes the typst source, typst renders it
     let previews = null;
     if (opts.png) {
-      const t = spawnSync(pandoc, [path.basename(md), '-f', 'markdown-smart', '-t', 'typst', '-s', '-o', typ, ...vars], { cwd, env, encoding: 'utf8' });
+      const t = pandocRun(['-f', 'json', '-t', 'typst', '-s', '-o', typ, ...vars], json);
       previews = pdf.replace(/\.pdf$/i, '-pages');
       fs.mkdirSync(previews, { recursive: true });
       // a shorter re-render would otherwise leave the previous render's last pages behind
@@ -252,7 +281,8 @@ export function cli(argv = process.argv.slice(2)) {
       if (!c || c.status !== 0) notes.push(`page images failed: ${((c && c.stderr) || t.stderr || '').trim().split('\n')[0]}`);
     }
     const pages = (fs.readFileSync(pdf, 'latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
-    const warnings = (r.stderr || '').split('\n').filter((l) => /warning|error/i.test(l));
+    // the reader's warnings (front matter, say) and the writer's
+    const warnings = `${read.stderr || ''}\n${r.stderr || ''}`.split('\n').filter((l) => /warning|error/i.test(l));
     if (warnings.length) notes.push(warnings.slice(0, 3).join(' '));
     console.log(`PDF: ${pdf} (${pages} pages; brand: ${brand.name}, from ${from})${previews ? `\npage images: ${previews}` : ''}${notes.length ? `\nnote: ${notes.join('; ')}` : ''}`);
   } finally {

@@ -19,7 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  DESKTOP_UA, isMain, loadPlaywright, num, parseArgs,
+  DESKTOP_UA, isMain, loadPlaywright, num, parseArgs, pool,
 } from './lib/common.mjs';
 import {
   SIGNALS, compare, isPlatformHost, readHead,
@@ -30,19 +30,6 @@ import {
 } from '../../shared/urls/urls.mjs';
 
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
-
-async function pool(items, size, fn) {
-  const out = [];
-  let next = 0;
-  await Promise.all(Array.from({ length: Math.max(1, size) }, async () => {
-    while (next < items.length) {
-      const i = next;
-      next += 1;
-      out[i] = await fn(items[i], i);
-    }
-  }));
-  return out;
-}
 
 // ---- which pages ----
 

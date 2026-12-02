@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  UA, adminFetch, detectSite, iso, isMain, loadConf, loadToken, normPath, parseArgs, pool, run, siteFetch, stamp,
+  UA, adminFetch, detectSite, iso, isMain, loadConf, loadToken, normPath, parseArgs, pool, rowsOf, run, siteFetch, stamp,
 } from './lib/site.mjs';
 import {
   decodePath, docFile, edsPath, isPagePath, isPageUrl, renamedIndex,
@@ -32,6 +32,16 @@ export function variants(p) {
   const noSlash = p.length > 1 ? p.replace(/\/+$/, '') : p;
   const out = [noSlash, noSlash.replace(/\.html?$/i, ''), edsPath(p), edsPath(noSlash)];
   return [...new Set(out)].filter((v) => v && v !== p && isPagePath(v));
+}
+
+// The report's line on DA's copy of the sheet, where another batch's regenerated sheet may be
+// waiting unpublished. daStatus is the HTTP status of reading it, daDiff the row counts on one side
+// only when it could be read.
+export function daSheetLine(sheet, daStatus, daDiff) {
+  if (daStatus === 404) return `- DA has no ${sheet} yet: uploading creates it.`;
+  if (!daDiff) return `- **Couldn't read DA's ${sheet}** (HTTP ${daStatus}): look at it in DA before uploading, since someone's regenerated sheet may be waiting there.`;
+  if (daDiff.onlyDa || daDiff.onlyLive) return `- **DA's ${sheet} differs from live** (${daDiff.onlyDa} rows only in DA, ${daDiff.onlyLive} only live): someone's regenerated sheet may be waiting there. Uploading replaces it; find out whose it is first.`;
+  return `- DA's ${sheet} has the same rows as live.`;
 }
 
 export async function build(opts = {}, log = console.log) {
@@ -148,7 +158,7 @@ export async function build(opts = {}, log = console.log) {
   const live = await getJson(`${site.live}${conf.sheet}?limit=100000`);
   const currentRows = live?.data || [];
   const daRes = await fetch(`https://admin.da.live/source/${site.org}/${site.site}${conf.sheet}`, { headers: auth });
-  const daRows = daRes.ok ? ((await daRes.json()).data || []) : null;
+  const daRows = daRes.ok ? rowsOf(await daRes.json()) : null;
   const key = (r) => `${r.Source} -> ${r.Destination}`;
   const daDiff = daRows ? {
     onlyDa: daRows.filter((r) => !currentRows.some((c) => key(c) === key(r))).length,
@@ -283,7 +293,7 @@ export async function build(opts = {}, log = console.log) {
     '',
     `- Read ${pages.length} pages and fragments (${fragments.length} fragments), ${conf.sheets.length} sheets: ${targets.length} internal link targets, ${dead.length} return 404 on live.`,
     `- Sheet: **${rows.length} rows** (live has ${currentRows.length}): ${added.length} new, ${changed.length} changed, ${dropped.length} dropped. Written to \`${sheetFile}\`.`,
-    daDiff && (daDiff.onlyDa || daDiff.onlyLive) ? `- **DA's ${conf.sheet} differs from live** (${daDiff.onlyDa} rows only in DA, ${daDiff.onlyLive} only live): someone's regenerated sheet may be waiting there. Uploading replaces it; find out whose it is first.` : `- DA's ${conf.sheet} has the same rows as live.`,
+    daSheetLine(conf.sheet, daRes.status, daDiff),
     ...(renamed.size ? [`- Renamed legacy URLs (${conf.renamed}, ${renamed.size}): ${ren.ours.length} go to our page, ${ren.legacy.length} to the legacy page (linked here, page not in DA yet), ${ren.waiting.length} wait for their page, ${ren.conflict.length} conflict with a page.`] : []),
     ...(cutover.size ? [`- ${atCutover.length ? `**${atCutover.length} rows point at an origin that serves this site after cutover**` : 'No rows point at an origin that serves this site after cutover'} (${[...cutover].join(', ')}).`] : []),
     '',

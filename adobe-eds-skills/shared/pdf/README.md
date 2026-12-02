@@ -8,11 +8,22 @@ no SKILL.md, so it isn't a skill.
 | File | What it is |
 |:--|:--|
 | `render.mjs` | the renderer: pandoc turns the Markdown into typst with the template, and typst writes the PDF. It also checks the kit for the machine check (`checkKit`) |
+| `render.test.mjs` | its tests; the one that runs pandoc is skipped where pandoc isn't installed |
 | `template.typ` | the page design: cover, header and footer, headings, tables, lists, code. It follows pandoc's typst template interface (`conf()`) |
 | `brands/<name>/brand.json` | a brand: its name, logo, cover credit, footer team name, colours and fonts |
 | `fonts/` | the fonts every brand can use, with their licences |
 
 It needs pandoc and typst 0.12 or later. It was tested with pandoc 3.12.1 and typst 0.15.1.
+
+## A gap between pandoc and typst
+
+pandoc's typst writer escapes a list marker at the start of a paragraph, but not at the start of a
+table cell, a list item, a footnote, a definition or a link's text. There typst reads `1. `,
+`- `, `+ `, `= ` or `/ ` as a list, a heading or a term: a table cell "1. Mobilize" turned into a
+numbered list and wrapped onto two lines (pandoc 3.12.1, typst 0.15.1, checked 2026-12-02).
+Escaping the Markdown (`1\. Mobilize`) doesn't help, because pandoc writes the same typst. So
+`render.mjs` has pandoc read the Markdown into its JSON form, escapes those markers there
+(`escapeMarkers`), and has pandoc write the typst from that. Write the Markdown as usual.
 
 ## Which brand a document gets
 
@@ -25,9 +36,9 @@ The first of these that's set:
 4. `merkle`, the default (`DEFAULT_BRAND` in `render.mjs`).
 
 `none` has no logo, no credit and neutral colours. Use it for an engagement that runs under the
-platform vendor's name, or wherever we don't present as our own company. In front matter,
-`false`, `no` and `off` also mean `none`. The renderer prints the brand it used, and where that
-came from, after the PDF's path.
+platform vendor's name, or wherever we don't present as our own company. In front matter or
+`--brand`, `false`, `no`, `off`, `null` and `~` also mean `none`. The renderer prints the brand it
+used, and where that came from, after the PDF's path.
 
 ## brand.json
 

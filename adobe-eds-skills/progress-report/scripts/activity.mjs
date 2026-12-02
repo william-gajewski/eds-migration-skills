@@ -27,24 +27,14 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DESKTOP_UA, parseArgs, pool } from '../../shared/script/script.mjs';
+import { SIGN_IN, loadToken } from '../../shared/script/token.mjs';
 
-const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' };
+const UA = { 'User-Agent': DESKTOP_UA };
 const REPORTS = 'status-reports';
 const LIST = 40; // longest list in activity.md; activity.json has everything
 
-function parseArgs(argv = process.argv.slice(2)) {
-  const opts = {};
-  for (let i = 0; i < argv.length; i += 1) {
-    const a = argv[i];
-    if (!a.startsWith('--')) continue;
-    const eq = a.indexOf('=');
-    if (eq > -1) opts[a.slice(2, eq)] = a.slice(eq + 1);
-    else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) { opts[a.slice(2)] = argv[i + 1]; i += 1; } else opts[a.slice(2)] = true;
-  }
-  return opts;
-}
-
-const opts = parseArgs();
+const { opts } = parseArgs();
 const repo = path.resolve(String(opts.repo || '.'));
 const now = new Date();
 const warnings = [];
@@ -445,23 +435,10 @@ function readNotes(g) {
 }
 
 // ---- the site: the audit log ----
-function token() {
-  if (process.env.DA_TOKEN) return process.env.DA_TOKEN;
-  const files = [path.join(os.homedir(), '.aem', 'da-token.json'), path.join(repo, '.hlx', '.da-token.json'), path.join(os.homedir(), '.aem', 'ims-token.json')];
-  for (const f of files) {
-    try {
-      const t = JSON.parse(fs.readFileSync(f, 'utf8'));
-      const tok = t.access_token || t.authToken || t.token;
-      const exp = t.expires_at || (t.authTokenExpiry ? t.authTokenExpiry * 1000 : 0);
-      if (tok && (!exp || exp > Date.now() + 60000)) return tok;
-    } catch (e) { /* next */ }
-  }
-  return null;
-}
-
 async function fetchLog(site, from, to) {
-  const tok = token();
-  if (!tok) return { error: 'no DA sign-in found (or it expired): npx -y github:adobe-rnd/da-auth-helper token > /dev/null' };
+  // the DA sign-in, or the admin API login (tried as x-auth-token below); never printed
+  const tok = loadToken({ optional: true, admin: true, dir: repo });
+  if (!tok) return { error: `no DA sign-in found (or it expired): ${SIGN_IN}` };
   let url = `https://admin.hlx.page/log/${site.org}/${site.site}/main?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
   let headers = { Authorization: `Bearer ${tok}` };
   const entries = [];
@@ -593,18 +570,6 @@ function readSite(entries) {
 }
 
 // ---- live checks ----
-async function pool(list, n, fn) {
-  const out = new Array(list.length);
-  let i = 0;
-  await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => {
-    while (i < list.length) {
-      const j = i;
-      i += 1;
-      out[j] = await fn(list[j]);
-    }
-  }));
-  return out;
-}
 const encodePath = (p) => p.split('/').map((s) => encodeURIComponent(decodeURIComponent(s))).join('/');
 async function check(base, p, kind, host = 'live') {
   const bust = `nocache=${Date.now()}${Math.random().toString(36).slice(2, 6)}`;

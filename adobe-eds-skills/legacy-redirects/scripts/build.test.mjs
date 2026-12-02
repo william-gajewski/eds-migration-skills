@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { build, variants } from './build.mjs';
+import { build, daSheetLine, variants } from './build.mjs';
 import { parseArgs } from './lib/site.mjs';
 
 const LIVE = 'https://main--www--acme.aem.live';
@@ -35,7 +35,8 @@ function stub(answer) {
 
 const links = (...hrefs) => `<div>${hrefs.map((h) => `<a href="${h}">x</a>`).join(' ')}</div>`;
 
-function site() {
+// daSheet: how DA answers for its copy of the sheet (default: the same rows as live)
+function site({ daSheet } = {}) {
   const plain = {
     '/nav': links('/', '/news/'),
     '/footer': links('/'),
@@ -53,7 +54,7 @@ function site() {
     if (url.startsWith(`${LIVE}/query-index.json`)) return { body: { data: [{ path: '/' }, { path: '/about-us' }, { path: '/news/' }] } };
     if (url.startsWith(`${LIVE}/metadata.json`)) return { status: 404 };
     if (url.startsWith(`${LIVE}/redirects.json`)) return { body: sheet };
-    if (url === `${DA}/redirects.json` && method === 'GET') return { body: sheet };
+    if (url === `${DA}/redirects.json` && method === 'GET') return daSheet || { body: sheet };
     if ((u.origin === LIVE || u.origin === PREVIEW) && u.pathname.endsWith('.plain.html')) {
       const p = decodeURI(u.pathname).replace(/\.plain\.html$/, '');
       return plain[p] !== undefined ? { body: plain[p] } : { status: 404 };
@@ -105,6 +106,49 @@ test('variants: the pages a path written the legacy way can mean', () => {
   assert.deepEqual(variants('/team.html'), ['/team']);
   assert.deepEqual(variants('/Products/'), ['/products/', '/products']);
   assert.deepEqual(variants('/about-us'), []);
+});
+
+test('daSheetLine: DA\'s copy of the sheet, read or not', () => {
+  assert.equal(daSheetLine('/redirects.json', 200, { onlyDa: 0, onlyLive: 0 }), '- DA\'s /redirects.json has the same rows as live.');
+  assert.match(daSheetLine('/redirects.json', 200, { onlyDa: 2, onlyLive: 1 }), /^- \*\*DA's \/redirects\.json differs from live\*\* \(2 rows only in DA, 1 only live\)/);
+  assert.equal(daSheetLine('/redirects.json', 404, null), '- DA has no /redirects.json yet: uploading creates it.');
+  // a sheet DA wouldn't show (a 403 on a site whose permissions keep sheets from this sign-in) is
+  // not "the same rows as live"
+  assert.match(daSheetLine('/redirects.json', 403, null), /^- \*\*Couldn't read DA's \/redirects\.json\*\* \(HTTP 403\)/);
+});
+
+test('build: DA\'s sheet unreadable, or a workbook with one tab', async () => {
+  const realFetch = globalThis.fetch;
+  process.env.DA_TOKEN = 'test-token';
+  const report = async (daSheet) => {
+    const { dir, config } = project();
+    globalThis.fetch = stub(site({ daSheet }));
+    try {
+      const lines = [];
+      const r = await build({ config, out: path.join(dir, 'out') }, (l) => lines.push(l));
+      const md = fs.readFileSync(path.join(r.out, 'report.md'), 'utf8');
+      const line = md.split('\n').find((l) => /^- (\*\*)?(DA\b|DA's|Couldn't read DA's)/.test(l));
+      assert.ok(line && lines.join('\n').includes(line), 'the console summary has the same line');
+      return md;
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  try {
+    const unreadable = await report({ status: 403 });
+    assert.match(unreadable, /\*\*Couldn't read DA's \/redirects\.json\*\* \(HTTP 403\)/);
+    assert.doesNotMatch(unreadable, /has the same rows as live/);
+    assert.match(await report({ status: 404 }), /- DA has no \/redirects\.json yet/);
+    const workbook = {
+      body: {
+        ':names': ['data'], ':type': 'multi-sheet', data: { total: 2, data: [{ Source: '/Forced_Page.html', Destination: '/forced' }, { Source: '/gone', Destination: `${LEGACY}/gone` }] },
+      },
+    };
+    assert.match(await report(workbook), /- DA's \/redirects\.json has the same rows as live\./);
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.DA_TOKEN;
+  }
 });
 
 test('parseArgs collects a repeated option', () => {

@@ -20,7 +20,7 @@ publish. This skill checks that every time, keeps a backup, and publishes only w
 ## What you need
 
 - Node 18 or later. No packages to install.
-- A DA sign-in. The scripts read the IMS token that `npx github:adobe-rnd/da-auth-helper token`
+- A DA sign-in. The scripts read the IMS token that `npx -y github:adobe-rnd/da-auth-helper token`
   caches (`~/.aem/da-token.json`), or `aem content`'s `.hlx/.da-token.json`. Sign in with its
   output sent to `/dev/null`, so the token never shows; never print it or paste it anywhere. When it
   expires (about a day), the scripts say so.
