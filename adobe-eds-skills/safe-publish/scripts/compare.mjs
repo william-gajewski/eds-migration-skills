@@ -15,7 +15,7 @@ import {
 export async function load(a, side) {
   const i = side.indexOf(':');
   const kind = side.slice(0, i);
-  const ref = kind === 'file' || kind === 'version' ? side.slice(i + 1) : side.slice(i + 1);
+  const ref = side.slice(i + 1);
   if (kind === 'file') return { text: fs.readFileSync(ref, 'utf8'), sheet: /\.json$/i.test(ref) };
   if (kind === 'version') return { text: await a.daGetUrl(new URL(ref, 'https://admin.da.live').pathname), sheet: /\.json$/i.test(ref) };
   const p = resolvePath(ref);

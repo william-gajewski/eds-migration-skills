@@ -19,7 +19,7 @@ Two failures this skill exists to prevent, both seen on a real migration:
 ## What you need
 
 - Node 18 or later. No packages to install.
-- A DA sign-in: the IMS token that `npx github:adobe-rnd/da-auth-helper token` caches in
+- A DA sign-in: the IMS token that `npx -y github:adobe-rnd/da-auth-helper token` caches in
   `~/.aem/da-token.json`. Run it with its output sent to `/dev/null`; never print the token.
   (`renamed.mjs --no-da` runs without it.)
 - The project's config, `.migration/redirects.config.json` (or `--config <file>`). Run the scripts
@@ -118,6 +118,8 @@ later. The scripts keep under the platform's limits, but other tools may be hitt
 - **New and changed rows**: links added since the last build. A row marked "the page isn't
   published" sends visitors to a 404 until that page is: publish it with the sheet.
 - **DA's sheet differs from live**: someone's regenerated sheet may be waiting in DA for its pages.
+  **Couldn't read DA's sheet** means the same question is open: look at the sheet in DA before
+  uploading (upload.mjs stops when it can't read it).
 - **Links to DA pages that aren't published**, and **links whose legacy page doesn't exist**: these
   get no row, so fix them in content.
 - **Links written the legacy way** (`/x.html`, `/X`, `/x/`) to pages we have: each has a row, but

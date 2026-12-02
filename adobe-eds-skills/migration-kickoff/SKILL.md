@@ -17,7 +17,8 @@ source-parity's scripts are in `<skill>/../source-parity/scripts/`.
 
 ## What you need
 
-- Node 20.19 or later, and git. The machine check (step 1) lists the rest and how to install it.
+- Node 20 or later, and git; the boilerplate's lint needs 22.22.2 or later on Node 22, 24.15 or
+  later on 24, or 26 and later. The machine check (step 1) lists the rest and how to install it.
 - The client's documents (files or pasted text) and the legacy site's address.
 - For step 4, a clone of the project's repository. Creating the repository and the site isn't part
   of this skill (see step 3).
@@ -31,8 +32,8 @@ node <skill>/scripts/check-machine.mjs
 ```
 
 It only reads, and prints a fix for each problem. Fix every FAIL before going on. Each warning says
-what it affects (PDFs, Lighthouse, deep clones), so it can wait until the step that needs it. On
-Windows, set `core.autocrlf` and `core.longpaths` before cloning: a clone made with
+what it affects (PDFs, Lighthouse, the lint, deep clones), so it can wait until the step that
+needs it. On Windows, set `core.autocrlf` and `core.longpaths` before cloning: a clone made with
 `core.autocrlf=true` has CRLF files, and Adobe's boilerplate has no `.gitattributes` to undo that.
 
 ### 2. Plan with project-intake

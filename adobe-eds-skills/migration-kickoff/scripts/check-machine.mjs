@@ -1,7 +1,8 @@
 // Check this machine for what the migration skills and the starter kit need: Node, git and its
 // line-ending and long-path settings, Playwright's Chromium, Chrome (Lighthouse), pandoc, typst and
-// the PDF brand kit (PDFs), the AEM CLI, the Claude Code plugins and a Document Authoring sign-in.
-// It only reads: each fix is printed for you to run. Windows and macOS; Linux mostly works too.
+// the PDF brand kit (PDFs), the AEM CLI, the GitHub CLI, the Claude Code plugins and a Document
+// Authoring sign-in. It only reads: each fix is printed for you to run. Windows and macOS; Linux
+// mostly works too.
 //
 // usage: node check-machine.mjs [--json]
 //   exit 1 when something required is missing (a FAIL line), 0 otherwise
@@ -9,6 +10,8 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { EXPIRY_MARGIN, SIGN_IN } from '../../shared/script/token.mjs';
+import { checkNode } from './lib/node-version.mjs';
 
 const WIN = process.platform === 'win32';
 const MAC = process.platform === 'darwin';
@@ -55,16 +58,9 @@ const readJson = (file) => {
   }
 };
 
-// ---- Node: Playwright needs 20, the boilerplate's stylelint 17 needs 20.19 ----
-const [major, minor] = process.versions.node.split('.').map(Number);
-const nodeFix = pick('winget install OpenJS.NodeJS.LTS', 'brew install node');
-if (major < 20 || (major === 20 && minor < 19)) {
-  add('fail', `Node ${process.versions.node}`, 'too old: Playwright needs Node 20, and the boilerplate\'s lint (stylelint 17) needs 20.19', nodeFix);
-} else if (major === 20) {
-  add('warn', `Node ${process.versions.node}`, 'Node 20 reached end of life on 2026-04-30; the boilerplate\'s CI runs Node 24', nodeFix);
-} else {
-  add('ok', `Node ${process.versions.node}${major % 2 ? ' (not an LTS line, which is fine for these tools)' : ''}`);
-}
+// ---- Node: a FAIL below 20 (Playwright), a warning outside the boilerplate's CSS lint range ----
+const node = checkNode(process.versions.node);
+add(node.status, node.label, node.detail, node.status === 'ok' ? '' : pick('winget install OpenJS.NodeJS.LTS', 'brew install node'));
 
 // ---- git, and the settings that broke Windows checkouts before ----
 const gitVersion = version('git');
@@ -226,10 +222,10 @@ if (!installed) {
 
 // ---- Document Authoring sign-in: only the expiry is read, never the token ----
 const token = readJson(path.join(HOME, '.aem', 'da-token.json'));
-const signIn = `npx -y github:adobe-rnd/da-auth-helper token > /dev/null${WIN ? '   (PowerShell: > $null)' : ''}`;
-const needs = 'safe-publish, legacy-redirects uploads and some project-outtake checks need it; it lasts about a day';
+const signIn = `${SIGN_IN}${WIN ? '   (PowerShell: > $null)' : ''}`;
+const needs = 'safe-publish, legacy-redirects, progress-report (the audit log) and some project-outtake checks need it; it lasts about a day';
 if (!token) add('info', 'Not signed in to Document Authoring', needs, signIn);
-else if (Number(token.expires_at) > Date.now() + 60000) add('ok', `Document Authoring sign-in, valid until ${new Date(Number(token.expires_at)).toISOString().slice(0, 16).replace('T', ' ')} UTC`);
+else if (Number(token.expires_at) > Date.now() + EXPIRY_MARGIN) add('ok', `Document Authoring sign-in, valid until ${new Date(Number(token.expires_at)).toISOString().slice(0, 16).replace('T', ' ')} UTC`);
 else add('info', 'Document Authoring sign-in has expired', needs, signIn);
 
 // ---- report ----

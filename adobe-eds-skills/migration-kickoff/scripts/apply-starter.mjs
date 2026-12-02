@@ -31,6 +31,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_BRAND, listBrands } from '../../shared/pdf/render.mjs';
+import { parseArgs } from '../../shared/script/script.mjs';
 
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'templates');
 const MARK = '<!-- migration-kickoff: project section';
@@ -47,24 +48,8 @@ const IGNORE = ['/import-work/', '/drafts/', '/content/', '/parity/', '/intake/'
 const HLX = [['test/*', 'the checks'], ['*.md', 'AGENTS.md and the notes'], ['project-guides/*', 'the handover'], ['status-reports/*', 'the progress reports']];
 const CHECKS = ['README.md', 'lib.mjs', 'smoke.mjs', 'axe.mjs', 'lighthouse.mjs', 'paths.txt'];
 
-function parseArgs(argv = process.argv.slice(2)) {
-  const opts = {};
-  const set = (k, v) => { opts[k] = k in opts ? [].concat(opts[k], v) : v; };
-  for (let i = 0; i < argv.length; i += 1) {
-    const a = argv[i];
-    if (a.startsWith('--')) {
-      const eq = a.indexOf('=');
-      if (eq > -1) set(a.slice(2, eq), a.slice(eq + 1));
-      else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) {
-        set(a.slice(2), argv[i + 1]);
-        i += 1;
-      } else set(a.slice(2), true);
-    }
-  }
-  return opts;
-}
-
-const opts = parseArgs();
+// --legacy can be given more than once
+const { opts } = parseArgs(undefined, { repeat: true });
 const repo = path.resolve(String(opts.repo || '.'));
 const dry = Boolean(opts['dry-run']);
 if (!fs.existsSync(repo)) {

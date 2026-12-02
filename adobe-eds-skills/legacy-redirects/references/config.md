@@ -79,8 +79,9 @@ this sheet is published".
 ## 4. The report, section by section
 
 - **Header.** Pages and fragments read, link targets found, how many 404, and the new sheet's row
-  count against live's. It also says whether DA's sheet has the same rows as live, how the renamed
-  URLs came out, and how many rows point at a cutover origin.
+  count against live's. It also says whether DA's sheet has the same rows as live (or that DA has
+  none, or that it couldn't be read), how the renamed URLs came out, and how many rows point at a
+  cutover origin.
 - **Dropped rows.** For each: the path, its old destination, why it drops ("has a DA document", or
   "the legacy page returns 404: fix the link"), and whether the page is published. "NO" means the URL
   404s on live once the sheet is published. A row alone also has an entry in the admin status, so

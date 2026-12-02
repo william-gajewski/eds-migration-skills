@@ -1,6 +1,6 @@
 # eds-migration-skills
 
-Claude Code plugins by William Gajewski, published as a plugin marketplace named `wgajewski-skills`.
+Claude Code plugins by the Adobe Drago Team, published as a plugin marketplace named `wgajewski-skills`.
 
 | Plugin | For |
 |:--|:--|
@@ -25,8 +25,10 @@ Claude picks a skill when a request matches its description. To call one directl
 only reads, and prints the fix for each problem. After an install from GitHub, run it from the
 marketplace's copy in `~/.claude/plugins/marketplaces/wgajewski-skills/`. The skills need:
 
-- Node 20.19 or later: Playwright needs Node 20, and the lint in Adobe's boilerplate (stylelint 17)
-  needs 20.19. The boilerplate's CI runs Node 24.
+- Node 20 or later (Playwright; the skills' own scripts need 18). The lint in Adobe's boilerplate
+  needs more: its stylelint 18 (since 2026-11-07) asks for 22.22.2 or later on Node 22, 24.15 or
+  later on 24, or 26 and later, and the boilerplate's CI runs Node 24. The machine check fails below
+  20 and warns outside the lint's range.
 - `source-parity`: Playwright with Chromium (`npm i --no-save playwright`, then `npx playwright install chromium`).
 - `project-outtake`: Chrome, for local Lighthouse runs.
 - PDFs from `project-intake`, `project-outtake` and `progress-report`: pandoc and typst 0.12 or later. Without them you get the Markdown only. The template, the brands and the fonts come with the plugin, in `adobe-eds-skills/shared/pdf/`. The documents carry Merkle's logo and colours and credit the Adobe Drago Team, unless a project's `.migration/project.json` or a document's front matter says `brand: none` (see [its README](adobe-eds-skills/shared/pdf/README.md)).
@@ -122,10 +124,13 @@ claude plugin install adobe-eds-skills@wgajewski-skills
   within a session or two. Work on a branch and merge only what's ready.
 - Every folder in `adobe-eds-skills/` with a `SKILL.md` is a skill (the manifest scans the plugin
   folder itself, `"skills": ["./"]`). `adobe-eds-skills/shared/` has no `SKILL.md`: it holds what
-  several skills use, such as the PDF renderer, template, brands and fonts, and the path and URL
-  helpers (`shared/urls/`) of `legacy-redirects` and `source-parity`.
+  several skills use, such as the PDF renderer, template, brands and fonts, the path and URL
+  helpers (`shared/urls/`) of `legacy-redirects` and `source-parity`, and every script's arguments,
+  sign-in token and request pool (`shared/script/`).
 - After changing a manifest, run `claude plugin validate .` and `claude plugin validate ./adobe-eds-skills`.
-  The only expected warning is the missing `version`.
+  Both pass with one warning, the missing `version`, which is intended (the commit id is the
+  version). The plugin folder's check also lists what a submission to the public plugin directory
+  would need (a LICENSE, an icon); that doesn't apply here and doesn't change the result.
 - `project-intake`, `project-outtake`, `progress-report`, `legacy-redirects` and `source-parity`
   have test cases in their `evals/` folders, in the format `claude plugin eval` reads: a fictional
   client's email, a handover of a public site, a fictional project's week (a script builds its git
@@ -138,8 +143,11 @@ claude plugin install adobe-eds-skills@wgajewski-skills
   "the Windows sandbox is not active on this session"). Run the suite on macOS or Linux, or run a
   case by hand and grade it against its graders.
 - Scripts have `node:test` tests next to them (`*.test.mjs`), run offline against stand-ins for
-  the sites and APIs: `node --test "adobe-eds-skills/**/*.test.mjs"` (Node 21 or later reads the
-  pattern; on Node 20, list the files).
+  the sites and APIs: `node --test "adobe-eds-skills/**/*.test.mjs"`. The quotes leave the pattern
+  to Node, which expands it from Node 21; on Node 20, list the files.
+- `AGENTS.md` (which `CLAUDE.md` loads) has the rules for working on this repository with an
+  agent, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) how the skills, their scripts and the
+  shared code fit together.
 
 ## Keep client material out
 

@@ -24,7 +24,7 @@ fails the first time someone checks.
 - What was promised (the work plan, SOW or intake plan), to compare against what was delivered, if
   there is one.
 - For the configuration facts (content source, production CDN, roles, DAM connection), a DA
-  sign-in: `npx github:adobe-rnd/da-auth-helper token > /dev/null`. Never print the token. Without
+  sign-in: `npx -y github:adobe-rnd/da-auth-helper token > /dev/null`. Never print the token. Without
   it those checks come back as "Not checked".
 - Node 18 or later, and Chrome for the Lighthouse runs (or a `PSI_API_KEY`). pandoc and typst 0.12
   or later for the PDF. The PDF carries the project's brand: `brand` in `.migration/project.json`,

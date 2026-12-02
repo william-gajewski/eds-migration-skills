@@ -11,23 +11,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { DESKTOP_UA, parseArgs, pool } from '../../shared/script/script.mjs';
 
-const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36', Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' };
+const UA = { 'User-Agent': DESKTOP_UA, Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' };
 const NOT_PAGES = /\.(pdf|jpe?g|png|gif|svg|webp|ico|mp4|mov|zip|docx?|xlsx?|pptx?|csv|txt|xml|json|ics|css|js|map|woff2?|ttf|otf|eot|webmanifest)$/i;
-
-function parseArgs(argv = process.argv.slice(2)) {
-  const opts = {};
-  const pos = [];
-  for (let i = 0; i < argv.length; i += 1) {
-    const a = argv[i];
-    if (a.startsWith('--')) {
-      const eq = a.indexOf('=');
-      if (eq > -1) opts[a.slice(2, eq)] = a.slice(eq + 1);
-      else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) { opts[a.slice(2)] = argv[i + 1]; i += 1; } else opts[a.slice(2)] = true;
-    } else pos.push(a);
-  }
-  return { opts, pos };
-}
 
 async function get(url, { method = 'GET', timeout = 20000, binary = false } = {}) {
   const ctrl = new AbortController();
@@ -49,19 +36,6 @@ async function get(url, { method = 'GET', timeout = 20000, binary = false } = {}
   } finally {
     clearTimeout(timer);
   }
-}
-
-async function pool(items, size, fn) {
-  const out = [];
-  let next = 0;
-  await Promise.all(Array.from({ length: Math.min(size, items.length) }, async () => {
-    while (next < items.length) {
-      const i = next;
-      next += 1;
-      out[i] = await fn(items[i], i);
-    }
-  }));
-  return out;
 }
 
 // robots.txt: its sitemaps, and the Disallow rules that apply to every crawler
