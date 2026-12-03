@@ -13,6 +13,7 @@ Claude Code plugins by the Adobe Drago Team, published as a plugin marketplace n
 | `migration-kickoff` | start a project: check the machine, plan with `project-intake`, add the starter kit to the repository (a short AGENTS.md, a dated project log, LF line endings, smoke, accessibility and Lighthouse checks) and record the legacy site's breakpoints, screenshots and scores on day 1 |
 | `project-intake` | turn a client's documents and a quick survey of their site into a work plan the team can share (purpose, team, scope, gaps and questions, a plan against the usual four weeks, meeting cadence; Markdown and PDF), separate internal notes for the commercial context, and a progress tracker (`PROGRESS.md`) for the repository |
 | `source-parity` | measure how closely a migrated page matches the original at each screen width, and find what to change; across many pages, compare what search engines read (title, description, canonical, robots, hreflang, Open Graph, JSON-LD, H1) with the legacy pages |
+| `import-lint` | sign in to Document Authoring, choose a DA project, and check imported pages for missing document links, missing block implementations, absolute URLs and image issues |
 | `safe-publish` | preview, publish or restore after checking DA, preview and live, and who saved what, with a backup first |
 | `legacy-redirects` | build, check and upload the redirects sheet without hiding pages that have been migrated; keep legacy URLs the import renamed (`/About_Us.html` is `/about-us`) working, and check the sheet as it will behave after cutover |
 | `progress-report` | write the client's progress report for the week (or any span) before the call: what our team merged and published, from git and the site's audit log, checked on live, with the milestones from `PROGRESS.md` (Markdown and PDF, plus talking points) |
@@ -31,8 +32,8 @@ marketplace's copy in `~/.claude/plugins/marketplaces/wgajewski-skills/`. The sk
   20 and warns outside the lint's range.
 - `source-parity`: Playwright with Chromium (`npm i --no-save playwright`, then `npx playwright install chromium`).
 - `project-outtake`: Chrome, for local Lighthouse runs.
-- PDFs from `project-intake`, `project-outtake` and `progress-report`: pandoc and typst 0.12 or later. Without them you get the Markdown only. The template, the brands and the fonts come with the plugin, in `adobe-eds-skills/shared/pdf/`. The documents carry Merkle's logo and colours and credit the Adobe Drago Team, unless a project's `.migration/project.json` or a document's front matter says `brand: none` (see [its README](adobe-eds-skills/shared/pdf/README.md)).
-- `safe-publish`, `legacy-redirects`, `progress-report` and some `project-outtake` checks: a Document Authoring sign-in (`npx -y github:adobe-rnd/da-auth-helper token`). `progress-report` reads the site's audit log, which needs the site's `author` role or higher (`basic_author` can't read it).
+- PDF reports from `import-lint`, `project-intake`, `project-outtake` and `progress-report`: pandoc and typst 0.12 or later. The renderer, template and fonts come with the plugin, in `adobe-eds-skills/shared/pdf/`; import-lint writes a neutral PDF with clickable DA edit links.
+- `import-lint`, `safe-publish`, `legacy-redirects`, `progress-report` and some `project-outtake` checks: a Document Authoring sign-in (`npx -y github:adobe-rnd/da-auth-helper token`). `progress-report` reads the site's audit log, which needs the site's `author` role or higher (`basic_author` can't read it).
 
 ## Install
 
@@ -131,13 +132,15 @@ claude plugin install adobe-eds-skills@wgajewski-skills
   Both pass with one warning, the missing `version`, which is intended (the commit id is the
   version). The plugin folder's check also lists what a submission to the public plugin directory
   would need (a LICENSE, an icon); that doesn't apply here and doesn't change the result.
-- `project-intake`, `project-outtake`, `progress-report`, `legacy-redirects` and `source-parity`
+- `project-intake`, `project-outtake`, `progress-report`, `legacy-redirects`, `source-parity` and
+  `import-lint`
   have test cases in their `evals/` folders, in the format `claude plugin eval` reads: a fictional
   client's email, a handover of a public site, a fictional project's week (a script builds its git
   history in a throwaway repository; its audit log is an export, and aem.live's own site stands in
   for its pages), a fictional site's renamed URLs (offline), and aem.live's own pages compared
-  across its two hosts. The other test cases ran against a client's live site, so they're kept
-  outside the repository. Keep eval workspaces (outputs, grading) outside it too; `*-workspace/`
+  across its two hosts, and the auth/project-selection workflow. The other test cases ran against
+  a client's live site, so they're kept outside the repository. Keep eval workspaces (outputs,
+  grading) outside it too; `*-workspace/`
   folders are ignored.
 - Every case grants Bash, and `claude plugin eval` refuses that on Windows (Claude Code 2.1.318:
   "the Windows sandbox is not active on this session"). Run the suite on macOS or Linux, or run a

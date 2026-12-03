@@ -33,6 +33,7 @@ few outside it), so each one can also run alone.
 | `migration-kickoff` | the client's documents, the legacy site, the machine | runs `project-intake`; the kit (below), `.migration/redirects.config.json` through legacy-redirects' `init.mjs`, and `parity/baseline/` (the legacy site's breakpoints, screenshots and Lighthouse scores) through source-parity's scripts and the kit's checks |
 | `project-intake` | the client's documents; the client's site (`survey.mjs`) | in `intake/<client>/` or a folder the person names: the work plan (Markdown and PDF), internal notes, `PROGRESS.md`, the survey |
 | `source-parity` | our page and the legacy page; for SEO, `.migration/redirects.config.json` and the renamed-URL file | reports in `parity/<page>/` and `parity/seo/` |
+| `import-lint` | DA organizations, sites and page sources; optionally the local `blocks/` directory and image URLs | a read-only, page-by-page Markdown and PDF report under `~/.import-lint/<org>-<site>/` |
 | `safe-publish` | DA, preview and live for one document; the project's site | backups and the reviewed preview's record in `~/.safe-publish/<org>-<site>/`; DA, preview and live, with `--preview`/`--publish` |
 | `legacy-redirects` | `.migration/redirects.config.json`, `.migration/renamed.json`, the query index, pages, fragments, sheets, DA, the legacy site | the config and the renamed file in `.migration/`; builds, reports and backups in `~/.legacy-redirects/<org>-<site>/`; the redirects sheet in DA and preview, with `--apply` |
 | `progress-report` | git, the audit log, `PROGRESS.md`, `PROJECT-LOG.md`, `AGENTS.md` (day 1), `.migration/team.json`, earlier reports | `status-reports/<end date>.md` and its PDF; `PROGRESS.md` brought up to date; `activity.md` and `activity.json` in the system temp folder |
@@ -63,9 +64,9 @@ nothing from the plugin.
 | Module | For | Used by |
 |:--|:--|:--|
 | `shared/script/script.mjs` | `parseArgs`, `isMain`, `pool`, `run`, `DESKTOP_UA`, `MOBILE_UA` | every skill's scripts, some through their `scripts/lib/` |
-| `shared/script/token.mjs` | `loadToken`, `SIGN_IN`, `EXPIRY_MARGIN` | legacy-redirects, safe-publish, progress-report, project-outtake, check-machine |
+| `shared/script/token.mjs` | `loadToken`, `SIGN_IN`, `EXPIRY_MARGIN` | import-lint, legacy-redirects, safe-publish, progress-report, project-outtake, check-machine |
 | `shared/urls/urls.mjs` | the path the import gives a legacy URL, page paths, URL lists and tables in any format, our path for a legacy URL and back | legacy-redirects (`build`, `renamed`), source-parity (`seo`) |
-| `shared/pdf/render.mjs` | Markdown to PDF through pandoc and typst, with the brand kit; escapes list markers pandoc's typst writer leaves bare (`escapeMarkers`) | the `render-pdf.mjs` of project-intake, progress-report and project-outtake (each calls `cli()`); apply-starter and check-machine (brands) |
+| `shared/pdf/render.mjs` | Markdown to PDF through pandoc and typst, with the brand kit; escapes list markers pandoc's typst writer leaves bare (`escapeMarkers`) | import-lint, and the `render-pdf.mjs` of project-intake, progress-report and project-outtake (each calls `cli()`); apply-starter and check-machine (brands) |
 
 Each skill's `scripts/lib/` adds what only it needs: `legacy-redirects/scripts/lib/site.mjs` (the
 redirects config, rate-limited fetches, the site), `safe-publish/scripts/lib/eds.mjs` (the DA and
@@ -83,9 +84,9 @@ token that expires within two minutes is passed over. No script prints one.
 
 | Service | What for | Who |
 |:--|:--|:--|
-| `admin.da.live` (`source`, `versionlist`, `versionsource`, `config`) | DA documents and sheets: read, back up, upload, history; the DA config | safe-publish, legacy-redirects, project-outtake |
+| `admin.da.live` (`list`, `source`, `versionlist`, `versionsource`, `config`) | DA organizations, sites and documents; sheets, history and config | import-lint, safe-publish, legacy-redirects, project-outtake |
 | `admin.hlx.page` (`status`, `preview`, `live`, `index`, `log`, `config`) | what preview and live serve, previewing and publishing, re-indexing, the audit log, the site's configuration | safe-publish, legacy-redirects, progress-report, project-outtake |
-| `*.aem.page`, `*.aem.live` (pages, `.plain.html`, `query-index.json`, sheets) | the rendered site, its links and published pages | every skill but project-intake |
+| `*.aem.page`, `*.aem.live` (pages, `.plain.html`, `query-index.json`, sheets) | the rendered site, its links and published pages | every skill but project-intake and import-lint |
 | the legacy site | pages, sitemaps, CSS, whether a legacy URL still answers | project-intake, source-parity, legacy-redirects |
 | PageSpeed Insights, or Lighthouse 12 run locally | lab scores | project-outtake, the kit's Lighthouse check |
 
@@ -101,7 +102,7 @@ delivery matches paths exactly (`/x.html`, `/X` and `/x/` are other paths than `
 - Into the project's folder but ignored by git (the kit's ignore rules): `parity/`, `intake/`,
   `import-work/`, `drafts/`, `content/` (a local mirror of DA, for preview only),
   `test/checks/results/`, `.env`, and rendered PDFs' page images.
-- Outside the repository: `~/.safe-publish/` and `~/.legacy-redirects/` (backups, builds and
+- Outside the repository: `~/.safe-publish/`, `~/.legacy-redirects/` and `~/.import-lint/` (backups, builds and
   reports, per site), the system temp folder (progress-report's activity, Lighthouse scratch
   files). Windows deletes temp files after about six days, so nothing that has to last goes there.
 
@@ -112,10 +113,11 @@ delivery matches paths exactly (`/x.html`, `/X` and `/x/` are other paths than `
   (`legacy-redirects/scripts/build.test.mjs` shows the pattern), and a throwaway home folder
   for the token. One test runs a local tool: `shared/pdf/render.test.mjs` converts a document with
   pandoc where it's installed, and skips that test where it isn't.
-- `evals/<case>/` in five skills: a fictional client's email (project-intake), a handover of a
+- `evals/<case>/` in six skills: a fictional client's email (project-intake), a handover of a
   public site (project-outtake), a fictional project's week built by a script (progress-report),
-  a fictional site's renamed URLs (legacy-redirects) and aem.live's own pages compared across its
-  two hosts (source-parity). Cases that ran against a client's site are kept outside the
+  a fictional site's renamed URLs (legacy-redirects), aem.live's own pages compared across its
+  two hosts (source-parity), and the auth/project-selection workflow (import-lint). Cases that ran
+  against a client's site are kept outside the
   repository.
 
 ## Adding a skill

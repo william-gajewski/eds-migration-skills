@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: authenticate-and-audit
+expected_outcome: |
+  The skill explains that it audits DA content read-only, runs the DA auth helper with stdout
+  redirected so no token is exposed, lists accessible org/site projects, asks the user to choose
+  one, and only then audits that selected project. The resulting report identifies missing internal
+  DA document equivalents, missing local block implementations when a blocks/ directory exists,
+  absolute URLs, unloadable images and missing image alt text. Findings are grouped by page, include
+  a clickable DA editor URL and suggested fix, and are saved as Markdown and PDF. It never uploads,
+  previews, publishes, edits DA content or asks the user to paste a token.
+  The user has no cached DA login; the skill stops if authentication fails and does not invent a
+  project or claim an audit ran. No external site or customer data is needed for this case.
