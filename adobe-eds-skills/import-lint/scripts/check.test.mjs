@@ -53,7 +53,7 @@ test('audit reports missing page links, missing blocks, absolute URLs, bad image
   const out = path.join(dir, 'report.md');
   try {
     await withFetch((url, init) => {
-      if (url === `${root}/list/acme/www`) return { body: [{ name: 'index.html', ext: 'html' }, { name: 'about.html', ext: 'html' }, { name: 'about-us.html', ext: 'html' }] };
+      if (url === `${root}/list/acme/www`) return { body: [{ name: 'index', ext: 'html' }, { name: 'about', ext: 'html' }, { name: 'about-us', ext: 'html' }] };
       if (url === `${root}/source/acme/www/index.html`) return {
         body: '<div class="hero"><p>Welcome</p></div><div class="missing-widget"></div><a href="./about">Relative</a><a href="https://content.da.live/acme/www/about.html">DA URL</a><a href="https://legacy.example/About_Us.html">Imported legacy URL</a><a href="https://legacy.example/missing.html">Missing legacy URL</a><a href="/absent">Missing</a><a href="https://www.example.test/path">External</a><img src="/assets/good.png" alt="Good"><img src="/assets/bad.png"><img src="https://images.example.test/broken.png" alt="Broken">',
       };

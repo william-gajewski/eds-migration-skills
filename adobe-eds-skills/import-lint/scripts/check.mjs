@@ -91,10 +91,13 @@ async function readTree(org, site, token) {
     for (const entry of entries) {
       const name = entryName(entry, site);
       if (!name || name === '.' || name === '..' || name.includes('/')) continue;
-      const relative = pathPosix.join(folder, name);
+      const ext = String(entry.ext || '').toLowerCase();
+      const isHtml = ext === 'html' || name.toLowerCase().endsWith('.html');
+      const fileName = isHtml && !name.toLowerCase().endsWith('.html') ? `${name}.html` : name;
+      const relative = pathPosix.join(folder, entry.ext ? fileName : name);
       if (!entry.ext) {
         folders.push(relative);
-      } else if (String(entry.ext).toLowerCase() === 'html' || name.toLowerCase().endsWith('.html')) {
+      } else if (isHtml) {
         files.push(relative);
       }
     }
