@@ -10,8 +10,19 @@ Document Authoring sign-in, pandoc and typst 0.12 or later to generate the PDF r
 
 ## 1. Sign in
 
-Run the DA sign-in helper. It opens Adobe IMS in the browser when no valid cached token exists.
-The helper caches the token in `~/.aem/da-token.json`; discard its stdout so the token is never
+Every invocation requires a fresh sign-in. First clear the auth helper's cached token so this run
+cannot silently reuse a previous login:
+
+```bash
+npx -y github:adobe-rnd/da-auth-helper logout
+```
+
+Then start the sign-in flow at [https://da.live/#](https://da.live/#) and ask the user to sign in
+there. Wait for confirmation before continuing; do not direct the user to an Adobe login URL as the
+starting point.
+
+After confirmation, generate the API token with the helper. It opens Adobe IMS sign-in for its
+underlying OAuth token flow; explain this if the user sees it. Discard stdout so the token is never
 shown or copied:
 
 ```bash
@@ -23,15 +34,17 @@ error rather than asking the user to paste a token.
 
 ## 2. Choose a project
 
-List the organizations and DA sites available to the signed-in account:
+On every invocation, list the organizations and DA sites available to the newly signed-in account:
 
 ```bash
 node <skill>/scripts/projects.mjs
 ```
 
-Show the returned project list and ask the user which `org/site` to check. Do not select one
-implicitly when several are available. The list operation validates the token with DA; if it gets
-a 401 or 403, ask the user to sign in again or confirm their access.
+Show the returned project list and ask the user which `org/site` to check, even if they selected a
+project in an earlier run. Never reuse a previous selection or choose implicitly. The list operation
+validates the token with DA. If it gets a 401, stop and ask the user to sign in again. If it gets a
+403, report that project listing failed and ask the user to provide the exact `org/site` they can
+access. Do not start an audit until the user chooses a site for this run.
 
 ## 3. Run the audit
 
