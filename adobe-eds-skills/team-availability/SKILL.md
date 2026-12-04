@@ -36,6 +36,25 @@ rewriting an unchanged intake plan.
    Do not copy real names, OOO dates or project details into this skill, its templates, or its eval
    inputs. Do not publish or share the internal note.
 
+## Interpret availability data
+
+Before checking staffing, establish the default assumptions about how to interpret OOO and
+capacity data:
+
+- **0 leaves means full availability.** A person listed with no OOO entries in the roster is
+  assumed to be available for the entire project period. Do not flag "no data" as a gap; treat
+  it as "fully available."
+- **Each holiday reduces availability by one day.** A person marked with a holiday on a specific
+  date has one day less availability in that week. Count holidays as one-day absences unless the
+  roster specifies otherwise. Regional holidays and company-wide holidays are treated the same way.
+- **Allocation without OOO is interpreted as stated.** If the roster gives a person's allocation
+  (e.g., 50%, 100%) and no OOO dates, they are assumed to be available at that allocation for
+  the entire project period unless a later update or calendar entry shows otherwise.
+
+These defaults apply to every roster and project; do not ask the user to repeat them in each
+request. If a roster provides explicit OOO data or different rules (e.g., "2 holidays = 2 days"), use
+the roster's rules instead.
+
 ## Check staffing and availability
 
 - Compare each role and allocation in the intake plan with the roster. Keep confirmed assignments

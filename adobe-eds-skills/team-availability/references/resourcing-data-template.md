@@ -8,6 +8,23 @@ Use ISO dates (`YYYY-MM-DD`) and specify each person's time zone, working hours 
 Keep only the minimum availability information needed for scheduling. Do not include OOO reasons
 or other personal details.
 
+## Default assumptions (apply to all rosters)
+
+These assumptions are built into the team-availability skill and do not need to be restated for
+each project:
+
+- **0 leaves means full availability.** A person with no OOO entries is assumed fully available
+  for the project period. Silence on availability = fully available.
+- **Each holiday reduces availability by one day.** A person with a holiday on a date has one day
+  less availability that week. Holidays are counted as single-day absences unless specified
+  otherwise.
+- **Allocation without OOO is interpreted as stated for the full project.** If a roster shows a
+  person at 50% allocation and no OOO, they are available at 50% for the entire project unless a
+  later update shows otherwise.
+
+If a roster specifies different rules (e.g., "2 holidays = 2 days off", or "X person is unavailable
+except for the below dates"), those rules override the defaults for that roster.
+
 ## Source metadata
 
 - Source owner:
