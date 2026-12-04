@@ -101,18 +101,44 @@ reasons there. End the note with the decisions needed to confirm staffing and av
 
 ## Render and review the PDF
 
-Use the shared renderer and keep the preview pages out of the final deliverables:
+**This step is mandatory.** After saving the Markdown report, immediately render it to PDF:
+
+1. **Run the render command** using the shared renderer. Replace `<skill-path>` with the absolute
+   path to the team-availability skill folder and `<markdown-path>` with the markdown file's path:
 
 ```bash
-node <skill>/../progress-report/scripts/render-pdf.mjs \
-  <projects>/<client>/intake/<client>-availability-note.md --no-contents --paper a4 --png
+node <skill-path>/../progress-report/scripts/render-pdf.mjs \
+  <markdown-path> --no-contents --paper a4 --png
 ```
 
-Read the generated page images. Check that tables are legible, concise and not cramped or split in
-confusing places, and that headings, prose and lists are easy to scan. Fix the source and render
-again if needed, then
-remove the generated `-pages/` preview directory. If pandoc or typst is unavailable or rendering
-fails, report the error explicitly; leave the Markdown source in the approved external location
-and say the PDF was not produced. Do not present the Markdown as a completed PDF deliverable.
-When the PDF is ready, give the requester its location and summarize any source limitations and
-decisions still needed.
+**Example:**
+```bash
+node /Users/username/Documents/GitHub/eds-migration-skills/adobe-eds-skills/progress-report/scripts/render-pdf.mjs \
+  /path/to/projects/highmark/intake/highmark-availability-note.md --no-contents --paper a4 --png
+```
+
+2. **Review the generated page images** in the `-pages/` folder. Check that:
+   - Tables are legible and not cramped or split in confusing places
+   - Headings, prose and lists are easy to scan
+   - All content is readable
+
+3. **If rendering needs fixes:**
+   - Edit the Markdown source (`.md` file)
+   - Re-run the render command
+   - Review the updated page images
+
+4. **Clean up and finalize:**
+   - Remove the generated `-pages/` preview directory once you approve the PDF
+   - Keep only the `.md` and `.pdf` files in the external location
+
+**Error handling:** If pandoc or typst is unavailable or rendering fails:
+   - Report the specific error message explicitly
+   - Leave the Markdown source in the approved external location
+   - Explain which tool is missing (pandoc, typst, or both)
+   - **Do NOT present the Markdown as a completed deliverable** when PDF rendering fails
+   - Suggest installing the missing tools: `brew install pandoc typst` (macOS) or via your package manager
+
+**Success criteria:** The PDF file (`.pdf`) is saved in the same directory as the Markdown source,
+with the same base filename. When complete, provide the requester with:
+   - The PDF file location
+   - A summary of any source limitations or decisions still needed
