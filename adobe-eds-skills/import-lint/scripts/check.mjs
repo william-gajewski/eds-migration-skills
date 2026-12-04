@@ -142,6 +142,17 @@ async function loadRedirects(org, site, token, log = console.log) {
       try {
         const redirectsJson = JSON.parse(content);
         log('  Loaded redirects.json from DA');
+        // Handle both formats: array wrapper { data: [...] } and flat object
+        if (Array.isArray(redirectsJson?.data)) {
+          // Convert AEM Live format { data: [{Source, Destination}, ...] } to flat object
+          const flatMap = {};
+          for (const entry of redirectsJson.data) {
+            if (entry.Source) {
+              flatMap[entry.Source] = entry.Destination;
+            }
+          }
+          return flatMap;
+        }
         return redirectsJson;
       } catch (e) {
         log('  Warning: redirects.json is not valid JSON');
@@ -164,6 +175,12 @@ function hasRedirect(target, redirects) {
   // Also check without .html extension (redirects.json uses paths without extensions)
   normalized = normalized.replace(/\.html?$/i, '');
   if (normalized in redirects) return true;
+  
+  // Also check with .html added (in case redirect uses .html)
+  if (!normalized.endsWith('.html')) {
+    normalized = `${normalized}.html`;
+    if (normalized in redirects) return true;
+  }
   
   return false;
 }

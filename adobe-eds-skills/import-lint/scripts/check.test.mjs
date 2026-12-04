@@ -54,8 +54,19 @@ test('audit reports missing page links, missing blocks, absolute URLs, bad image
   try {
     await withFetch((url, init) => {
       if (url === `${root}/list/acme/www`) return { body: [{ name: 'index', ext: 'html' }, { name: 'about', ext: 'html' }, { name: 'about-us', ext: 'html' }] };
+      if (url === `${root}/source/acme/www/redirects.json`) {
+        // Return AEM Live format with data array and Source/Destination keys
+        return {
+          body: {
+            total: 1,
+            offset: 0,
+            limit: 1,
+            data: [{ Source: '/missing', Destination: '/about-us' }],
+          },
+        };
+      }
       if (url === `${root}/source/acme/www/index.html`) return {
-        body: '<div class="hero"><p>Welcome</p></div><div class="missing-widget"></div><a href="./about">Relative</a><a href="https://content.da.live/acme/www/about.html">DA URL</a><a href="https://legacy.example/About_Us.html">Imported legacy URL</a><a href="https://legacy.example/missing.html">Missing legacy URL</a><a href="/absent">Missing</a><a href="https://www.example.test/path">External</a><img src="/assets/good.png" alt="Good"><img src="/assets/bad.png"><img src="https://images.example.test/broken.png" alt="Broken">',
+        body: '<div class="hero"><p>Welcome</p></div><div class="missing-widget"></div><a href="./about">Relative</a><a href="https://content.da.live/acme/www/about.html">DA URL</a><a href="https://legacy.example/About_Us.html">Imported legacy URL</a><a href="https://legacy.example/missing.html">Missing legacy URL</a><a href="/absent">Missing</a><a href="/missing">Has redirect</a><a href="https://www.example.test/path">External</a><img src="/assets/good.png" alt="Good"><img src="/assets/bad.png"><img src="https://images.example.test/broken.png" alt="Broken">',
       };
       if (url === `${root}/source/acme/www/about.html`) return { body: '<h1>About</h1>' };
       if (url === `${root}/source/acme/www/about-us.html`) return { body: '<h1>About us</h1>' };
@@ -76,8 +87,8 @@ test('audit reports missing page links, missing blocks, absolute URLs, bad image
         },
       });
       assert.equal(result.files.length, 3);
-      assert.equal(result.missingLinks.length, 2);
-      assert.deepEqual(result.missingLinks.map(({ target }) => target), ['missing.html', 'absent.html']);
+      assert.equal(result.missingLinks.length, 1, 'should not report /missing as broken since it has a redirect');
+      assert.deepEqual(result.missingLinks.map(({ target }) => target), ['absent.html']);
       assert.equal(result.missingBlocks.length, 1);
       assert.equal(result.missingBlocks[0].name, 'missing-widget');
       assert.equal(result.brokenImages.length, 2);
@@ -91,7 +102,7 @@ test('audit reports missing page links, missing blocks, absolute URLs, bad image
       assert.match(report, /Pages with findings:/);
       assert.match(report, /See the accompanying CSV file/);
       assert.match(report, /Block implementation check: checked local blocks/);
-      assert.match(report, /Broken page links: 2/);
+      assert.match(report, /Broken page links: 1/, 'AEM Live redirects format should be recognized and not counted as broken');
       assert.match(report, /Missing block implementations: 1/);
       assert.match(report, /Unloadable images: 2/);
       const csv = fs.readFileSync(result.csvPath, 'utf8');
