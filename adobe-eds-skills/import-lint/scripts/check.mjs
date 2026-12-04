@@ -1,6 +1,6 @@
 // Read DA pages and report broken document links, missing blocks, absolute URLs and image issues.
 // usage: node check.mjs --org <org> --site <site> [--out <report.md>]
-//   writes a Markdown and PDF report (default: ~/.import-lint/<org>-<site>/<time>/report.{md,pdf});
+//   writes Markdown, CSV and PDF reports (default: ~/.import-lint/<org>-<site>/<time>/report.{md,csv,pdf});
 //   reads DA and optional local blocks/ only. Never writes to DA or prints the token.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -79,15 +79,18 @@ function entryName(entry, site) {
   return pathPosix.basename(name);
 }
 
-async function readTree(org, site, token) {
+async function readTree(org, site, token, log = console.log) {
   const files = [];
   const folders = [''];
   const visited = new Set();
+  let totalProcessed = 0;
   while (folders.length) {
     const folder = folders.shift();
     if (visited.has(folder)) continue;
     visited.add(folder);
+    log(`  Reading folder: ${folder || '(root)'}`);
     const entries = await listPath(org, site, folder, token);
+    log(`    Found ${entries.length} entries`);
     for (const entry of entries) {
       const name = entryName(entry, site);
       if (!name || name === '.' || name === '..' || name.includes('/')) continue;
@@ -99,10 +102,12 @@ async function readTree(org, site, token) {
         folders.push(relative);
       } else if (isHtml) {
         files.push(relative);
+        totalProcessed++;
       }
     }
     if (folders.length) await sleep(WAIT_MS);
   }
+  log(`  Total HTML files found: ${files.length}`);
   return files.sort();
 }
 
@@ -127,6 +132,42 @@ function legacySources(cwd) {
     }
   });
 }
+
+async function loadRedirects(org, site, token, log = console.log) {
+  try {
+    const url = `${API}/source/${encodeURIComponent(org)}/${encodeURIComponent(site)}/redirects.json`;
+    const response = await request(url, token);
+    if (response.ok) {
+      const content = await response.text();
+      try {
+        const redirectsJson = JSON.parse(content);
+        log('  Loaded redirects.json from DA');
+        return redirectsJson;
+      } catch (e) {
+        log('  Warning: redirects.json is not valid JSON');
+        return {};
+      }
+    }
+  } catch (e) {
+    log('  Info: No redirects.json found in DA');
+  }
+  return {};
+}
+
+function hasRedirect(target, redirects) {
+  if (!redirects || typeof redirects !== 'object') return false;
+  
+  // Check the target as-is (with leading slash)
+  let normalized = `/${target.replace(/^\/+/, '')}`;
+  if (normalized in redirects) return true;
+  
+  // Also check without .html extension (redirects.json uses paths without extensions)
+  normalized = normalized.replace(/\.html?$/i, '');
+  if (normalized in redirects) return true;
+  
+  return false;
+}
+
 
 function documentPath(reference, currentFile, org, site, sources) {
   let target;
@@ -239,6 +280,14 @@ function pageTitle(html, file) {
   return heading ? decode(heading.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()) : file;
 }
 
+function csvEscape(value) {
+  const str = String(value ?? '');
+  if (str.includes('"') || str.includes(',') || str.includes('\n')) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
 function reportText({
   org, site, files, pageTitles, missingLinks, brokenImages, missingBlocks, absoluteUrls, missingAlt,
   blockCounts, checkBlockImplementations, generated,
@@ -281,7 +330,7 @@ function reportText({
   const lines = [
     '---',
     `title: "Import health report: ${org}/${site}"`,
-    'subtitle: "Page-by-page findings and author actions"',
+    'subtitle: "Overview of findings by issue type"',
     `date: "${generated.slice(0, 10)}"`,
     '---',
     '',
@@ -295,31 +344,17 @@ function reportText({
     `- Pages with findings: ${pagesWithFindings}.`,
     `- Total findings: ${findings}.`,
     `- Block implementation check: ${checkBlockImplementations ? 'checked local blocks/' : 'not checked (no local blocks/ directory)'}.`,
-    `- Broken page links: ${missingLinks.length}; unloadable images: ${brokenImages.length}; missing block implementations: ${missingBlocks.length}; absolute URLs to review: ${absoluteUrls.length}; images missing alt text: ${missingAlt.length}.`,
     '',
-    '## Findings by page',
+    '## Findings by type',
+    '',
+    `- Broken page links: ${missingLinks.length}`,
+    `- Unloadable images: ${brokenImages.length}`,
+    `- Missing block implementations: ${missingBlocks.length}`,
+    `- Absolute URLs to review: ${absoluteUrls.length}`,
+    `- Images missing alt text: ${missingAlt.length}`,
     '',
   ];
 
-  for (const [file, items] of pages) {
-    if (!items.length) continue;
-    lines.push(
-      `### ${markdown(pageTitles.get(file) || file)}`,
-      '',
-      `DA document: \`${markdown(file)}\``,
-      '',
-      `[Open this page in Document Authoring](${pageUrl(org, site, file)})`,
-      '',
-    );
-    items.forEach((item, index) => {
-      lines.push(
-        `${index + 1}. **${item.type}**`,
-        `   - ${item.evidence}`,
-        `   - **Suggested fix:** ${item.action}`,
-      );
-    });
-    lines.push('');
-  }
   if (!findings) lines.push('No issues found. All checked pages are in a healthy state.', '');
   if (Object.keys(blockCounts).length) {
     lines.push('## Blocks found', '');
@@ -327,7 +362,119 @@ function reportText({
       .forEach(([name, count]) => lines.push(`- \`${markdown(name)}\`: used on ${count} page${count === 1 ? '' : 's'}.`));
     lines.push('');
   }
+  lines.push('## Details', '', 'See the accompanying CSV file for page-by-page findings and suggested fixes.');
   return `${lines.join('\n')}\n`;
+}
+
+function reportCsvDetailed({
+  org, site, files, pageTitles, missingLinks, brokenImages, missingBlocks, absoluteUrls, missingAlt, generated,
+}) {
+  const pages = new Map(files.map((file) => [file, []]));
+  const add = (file, type, evidence, action) => pages.get(file).push({ type, evidence, action });
+  missingLinks.forEach(({ file, value, target }) => add(
+    file,
+    'Broken page link',
+    `Content URL: ${value}. No DA document was found at ${target}.`,
+    `Correct this link or add/import the matching page ${target} in DA.`,
+  ));
+  brokenImages.forEach(({ file, value, detail }) => add(
+    file,
+    'Image does not load',
+    `Image URL: ${value}. Check result: ${detail}.`,
+    'Replace the image URL with a working asset or upload the missing image to this DA site.',
+  ));
+  missingBlocks.forEach(({ file, name }) => add(
+    file,
+    'Block implementation missing',
+    `The page uses the ${name} block, but no matching local block folder was found.`,
+    `Ask a developer to add blocks/${name}/ or change the page to use a supported block.`,
+  ));
+  absoluteUrls.forEach(({ file, value, kind }) => add(
+    file,
+    'Absolute URL to review',
+    `Absolute ${kind} URL: ${value}.`,
+    'If this points to another page on the same site, replace it with a relative link. Keep intentional external URLs.',
+  ));
+  missingAlt.forEach(({ file, value }) => add(
+    file,
+    'Image alternative text missing',
+    `Image URL: ${value}.`,
+    'Add concise, meaningful alt text in the image properties; use empty alt text only for decorative images.',
+  ));
+
+  const rows = [
+    ['Page File', 'Page Title', 'Issue Type', 'Evidence', 'Suggested Fix', 'DA Edit Link'].map(csvEscape).join(','),
+  ];
+
+  for (const [file, items] of pages) {
+    if (!items.length) continue;
+    items.forEach((item) => {
+      rows.push([
+        csvEscape(file),
+        csvEscape(pageTitles.get(file) || file),
+        csvEscape(item.type),
+        csvEscape(item.evidence),
+        csvEscape(item.action),
+        csvEscape(pageUrl(org, site, file)),
+      ].join(','));
+    });
+  }
+
+  return `${rows.join('\n')}\n`;
+}
+
+function reportCsv({
+  org, site, files, pageTitles, missingLinks, brokenImages, missingBlocks, absoluteUrls, missingAlt, generated,
+}) {
+  const pages = new Map(files.map((file) => [file, { title: pageTitles.get(file) || file, issues: {} }]));
+
+  const addIssue = (file, type) => {
+    if (pages.has(file)) {
+      pages.get(file).issues[type] = (pages.get(file).issues[type] || 0) + 1;
+    }
+  };
+
+  missingLinks.forEach(({ file }) => addIssue(file, 'Broken page link'));
+  brokenImages.forEach(({ file }) => addIssue(file, 'Image does not load'));
+  missingBlocks.forEach(({ file }) => addIssue(file, 'Block implementation missing'));
+  absoluteUrls.forEach(({ file }) => addIssue(file, 'Absolute URL to review'));
+  missingAlt.forEach(({ file }) => addIssue(file, 'Image alternative text missing'));
+
+  const sortedPages = Array.from(pages.entries())
+    .map(([file, data]) => ({
+      file,
+      ...data,
+      totalIssues: Object.values(data.issues).reduce((a, b) => a + b, 0),
+    }))
+    .sort((a, b) => b.totalIssues - a.totalIssues || a.file.localeCompare(b.file));
+
+  const headers = [
+    'Page File',
+    'Page Title',
+    'Total Issues',
+    'Broken page link',
+    'Absolute URL to review',
+    'Image does not load',
+    'Image alternative text missing',
+    'DA Edit Link',
+  ];
+
+  const rows = [headers.map(csvEscape).join(',')];
+
+  for (const page of sortedPages) {
+    rows.push([
+      csvEscape(page.file),
+      csvEscape(page.title),
+      page.totalIssues,
+      page.issues['Broken page link'] || 0,
+      page.issues['Absolute URL to review'] || 0,
+      page.issues['Image does not load'] || 0,
+      page.issues['Image alternative text missing'] || 0,
+      csvEscape(pageUrl(org, site, page.file)),
+    ].join(','));
+  }
+
+  return `${rows.join('\n')}\n`;
 }
 
 export function renderPdf(markdownFile, pdfFile) {
@@ -345,8 +492,10 @@ export async function audit({
   org, site, out, token = loadToken(), cwd = process.cwd(), log = console.log, pdfRenderer = renderPdf,
 } = {}) {
   assertProject(org, site);
-  const files = await readTree(org, site, token);
+  log(`Reading DA tree for ${org}/${site}...`);
+  const files = await readTree(org, site, token, log);
   if (!files.length) throw new Error(`No DA HTML pages found in ${org}/${site}.`);
+  log(`Found ${files.length} pages. Starting audit...`);
 
   const fileSet = new Set(files);
   const localBlocks = path.join(cwd, 'blocks');
@@ -359,8 +508,11 @@ export async function audit({
   const blockCounts = {};
   const sources = legacySources(cwd);
   const pageTitles = new Map();
+  const redirects = await loadRedirects(org, site, token, log);
 
-  for (const file of files) {
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    log(`[${i + 1}/${files.length}] Checking ${file}...`);
     const html = await readSource(org, site, file, token);
     pageTitles.set(file, pageTitle(html, file));
     const refs = sourceReferences(html);
@@ -368,7 +520,9 @@ export async function audit({
       if (urlIsAbsolute(reference.value)) absoluteUrls.push({ file, value: reference.value, kind: reference.kind });
       if (reference.kind === 'link') {
         const target = documentPath(reference.value, file, org, site, sources);
-        if (target && !fileSet.has(target)) missingLinks.push({ file, value: reference.value, target });
+        if (target && !fileSet.has(target) && !hasRedirect(target, redirects)) {
+          missingLinks.push({ file, value: reference.value, target });
+        }
       } else {
         const issue = await checkImage(reference.value, file, org, site, token);
         if (issue) brokenImages.push(issue);
@@ -383,23 +537,50 @@ export async function audit({
     }
   }
 
+  log('Generating reports...');
+
   const generated = new Date().toISOString();
   const report = reportText({
     org, site, files, pageTitles, missingLinks, brokenImages, missingBlocks, absoluteUrls, missingAlt, blockCounts,
     checkBlockImplementations, generated,
   });
+  const csv = reportCsv({
+    org, site, files, pageTitles, missingLinks, brokenImages, missingBlocks, absoluteUrls, missingAlt, generated,
+  });
+  const csvDetailed = reportCsvDetailed({
+    org, site, files, pageTitles, missingLinks, brokenImages, missingBlocks, absoluteUrls, missingAlt, generated,
+  });
   const reportPath = out
     ? path.resolve(cwd, out)
     : path.join(os.homedir(), '.import-lint', `${org}-${site}`, stamp(), 'report.md');
-  if (!/\.md$/i.test(reportPath)) throw new Error('--out must be a Markdown file ending in .md; the PDF is written beside it.');
+  if (!/\.md$/i.test(reportPath)) throw new Error('--out must be a Markdown file ending in .md; the PDF and CSV are written beside it.');
+  const csvPath = reportPath.replace(/\.md$/i, '.csv');
+  const csvDetailedPath = reportPath.replace(/\.md$/i, '-detailed.csv');
   const pdfPath = reportPath.replace(/\.md$/i, '.pdf');
   fs.mkdirSync(path.dirname(reportPath), { recursive: true });
   fs.writeFileSync(reportPath, report);
+  fs.writeFileSync(csvPath, csv);
+  fs.writeFileSync(csvDetailedPath, csvDetailed);
   const pdfMessage = pdfRenderer(reportPath, pdfPath);
   log(`Checked ${files.length} pages; found ${missingLinks.length + brokenImages.length + missingBlocks.length + absoluteUrls.length + missingAlt.length} findings.`);
   log(`Markdown report: ${reportPath}`);
+  log(`CSV report (pivot): ${csvPath}`);
+  log(`CSV report (detailed): ${csvDetailedPath}`);
   log(`PDF report: ${pdfPath}${pdfMessage ? `\n${pdfMessage}` : ''}`);
-  return { files, missingLinks, brokenImages, missingBlocks, absoluteUrls, missingAlt, reportPath, pdfPath };
+  
+  // Output artifact registration for Claude plugin
+  const artifacts = [
+    { type: 'file', label: 'Import-Lint: Markdown Report', uri: `file://${reportPath}`, isArtifact: true },
+    { type: 'file', label: 'Import-Lint: Pivot CSV (Recommended)', uri: `file://${csvPath}`, isArtifact: true },
+    { type: 'file', label: 'Import-Lint: Detailed CSV', uri: `file://${csvDetailedPath}`, isArtifact: true },
+  ];
+  if (fs.existsSync(pdfPath)) {
+    artifacts.push({ type: 'file', label: 'Import-Lint: PDF Report', uri: `file://${pdfPath}`, isArtifact: true });
+  }
+  console.log('\n📋 Output files:');
+  artifacts.forEach(a => console.log(`  ${a.label}`));
+  
+  return { files, missingLinks, brokenImages, missingBlocks, absoluteUrls, missingAlt, reportPath, csvPath, csvDetailedPath, pdfPath };
 }
 
 if (isMain(import.meta.url)) {

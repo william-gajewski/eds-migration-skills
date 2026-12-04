@@ -84,14 +84,26 @@ test('audit reports missing page links, missing blocks, absolute URLs, bad image
       assert.equal(result.absoluteUrls.length, 5);
       assert.equal(result.missingAlt.length, 1);
       assert.equal(result.pdfPath, out.replace(/\.md$/, '.pdf'));
+      assert.equal(result.csvPath, out.replace(/\.md$/, '.csv'));
       assert.equal(fs.readFileSync(result.pdfPath, 'utf8'), '%PDF-test');
       const report = fs.readFileSync(out, 'utf8');
-      assert.match(report, /Open this page in Document Authoring/);
-      assert.match(report, /https:\/\/da\.live\/edit#\/acme\/www\/index\.html/);
+      assert.match(report, /Pages checked: 3/);
+      assert.match(report, /Pages with findings:/);
+      assert.match(report, /See the accompanying CSV file/);
       assert.match(report, /Block implementation check: checked local blocks/);
       assert.match(report, /Broken page links: 2/);
-      assert.match(report, /missing block implementations: 1/);
-      assert.match(report, /unloadable images: 2/);
+      assert.match(report, /Missing block implementations: 1/);
+      assert.match(report, /Unloadable images: 2/);
+      const csv = fs.readFileSync(result.csvPath, 'utf8');
+      assert.match(csv, /Page File,Page Title,Total Issues,Broken page link,Absolute URL to review,Image does not load,Image alternative text missing,DA Edit Link/);
+      assert.match(csv, /index\.html,/);
+      assert.ok(fs.existsSync(result.csvDetailedPath), 'detailed CSV should be created');
+      const csvDetailed = fs.readFileSync(result.csvDetailedPath, 'utf8');
+      assert.match(csvDetailed, /Page File,Page Title,Issue Type,Evidence,Suggested Fix,DA Edit Link/);
+      assert.match(csvDetailed, /index\.html/);
+      assert.match(csvDetailed, /Broken page link/);
+      assert.match(csvDetailed, /Block implementation missing/);
+      assert.match(csvDetailed, /https:\/\/da\.live\/edit#\/acme\/www\/index\.html/);
     });
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -99,7 +111,7 @@ test('audit reports missing page links, missing blocks, absolute URLs, bad image
 });
 
 const { pandoc, typst } = findTools();
-test('PDF renderer creates a PDF from the page-by-page report Markdown', {
+test('PDF renderer creates a PDF from the overview report Markdown', {
   skip: !pandoc || !typst ? 'pandoc and typst are needed for PDF rendering' : false,
 }, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'import-lint-pdf-'));
@@ -109,13 +121,11 @@ test('PDF renderer creates a PDF from the page-by-page report Markdown', {
     fs.writeFileSync(markdownFile, [
       '---',
       'title: "Import health report: acme/www"',
-      'subtitle: "Page-by-page findings and author actions"',
+      'subtitle: "Overview of findings by issue type"',
       'date: "2026-12-03"',
       '---',
       '',
-      '# Findings by page',
-      '',
-      '[Open this page in Document Authoring](https://da.live/edit#/acme/www/index.html)',
+      '# Findings by type',
       '',
       'Broken page link: `/missing`.',
       '',
