@@ -568,17 +568,18 @@ export async function audit({
   log(`CSV report (detailed): ${csvDetailedPath}`);
   log(`PDF report: ${pdfPath}${pdfMessage ? `\n${pdfMessage}` : ''}`);
   
-  // Output artifact registration for Claude plugin
+  // Output artifact metadata for Claude plugin (JSON on stdout, preceded by marker)
   const artifacts = [
-    { type: 'file', label: 'Import-Lint: Markdown Report', uri: `file://${reportPath}`, isArtifact: true },
-    { type: 'file', label: 'Import-Lint: Pivot CSV (Recommended)', uri: `file://${csvPath}`, isArtifact: true },
-    { type: 'file', label: 'Import-Lint: Detailed CSV', uri: `file://${csvDetailedPath}`, isArtifact: true },
+    { type: 'file', label: `Import-Lint: Markdown Report — ${org}/${site}`, uri: `file://${reportPath}`, isArtifact: true },
+    { type: 'file', label: `Import-Lint: Pivot CSV Report — ${org}/${site}`, uri: `file://${csvPath}`, isArtifact: true },
+    { type: 'file', label: `Import-Lint: Detailed CSV Report — ${org}/${site}`, uri: `file://${csvDetailedPath}`, isArtifact: true },
   ];
   if (fs.existsSync(pdfPath)) {
-    artifacts.push({ type: 'file', label: 'Import-Lint: PDF Report', uri: `file://${pdfPath}`, isArtifact: true });
+    artifacts.push({ type: 'file', label: `Import-Lint: PDF Report — ${org}/${site}`, uri: `file://${pdfPath}`, isArtifact: true });
   }
-  console.log('\n📋 Output files:');
-  artifacts.forEach(a => console.log(`  ${a.label}`));
+  console.log('\n__ARTIFACTS_FOR_CLAUDE__');
+  console.log(JSON.stringify(artifacts));
+  console.log('__END_ARTIFACTS__');
   
   return { files, missingLinks, brokenImages, missingBlocks, absoluteUrls, missingAlt, reportPath, csvPath, csvDetailedPath, pdfPath };
 }

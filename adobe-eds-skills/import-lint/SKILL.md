@@ -64,11 +64,16 @@ The audit reads the DA tree and HTML sources, then checks:
 
 It follows DA list pagination, stays below the DA admin API request limit, and stops on request
 failures rather than treating them as passing checks. It does not upload, preview, publish, or
-edit documents. It writes both `report.md` and `report.pdf` under `~/.import-lint/<org>-<site>/`;
-use `--out <report.md>` to choose another path.
-If pandoc or typst is unavailable, the command reports the PDF error and keeps the Markdown report.
+edit documents. It writes `report.md`, `report.csv`, `report-detailed.csv`, and optionally `report.pdf`
+under `~/.import-lint/<org>-<site>/`; use `--out <report.md>` to choose another path.
+If pandoc or typst is unavailable, the command reports the PDF error and keeps the Markdown and CSV reports.
 
-The PDF groups findings by page, includes a clickable Document Authoring edit link for each affected
-page, quotes the broken URL or block name, and recommends an author/developer action. Summarize
-which pages need attention and where to find the PDF. Absolute URLs are warnings, not automatically
-broken links; confirm whether each is intentional before changing it.
+The reports include clickable Document Authoring edit links for each affected page. The Markdown
+report summarizes findings by type. The pivot CSV groups findings by page (recommended for author review).
+The detailed CSV lists every finding with its URL and suggested action (useful for developers). The PDF
+groups findings by page and recommends an author/developer action for each. Absolute URLs are warnings,
+not automatically broken links; confirm whether each is intentional before changing it.
+
+After the audit completes, the script automatically registers all three report files as artifacts:
+the Markdown summary, the pivot CSV (for quick page-by-page review), and the detailed CSV (for
+comprehensive developer review).
