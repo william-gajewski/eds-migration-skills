@@ -1,7 +1,8 @@
 # PDF renderer, template and brands
 
-The client documents of project-intake (the work plan), progress-report (the progress reports) and
-project-outtake (the handover) are rendered here. Each of those skills has a
+The client documents of project-intake (the work plan), progress-report (the progress reports),
+project-outtake (the handover) and review-rounds (the reply to a review round) are rendered here.
+Each of those skills has a
 `scripts/render-pdf.mjs` that calls `render.mjs`, so their commands didn't change. This folder has
 no SKILL.md, so it isn't a skill.
 

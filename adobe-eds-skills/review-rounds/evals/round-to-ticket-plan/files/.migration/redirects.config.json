@@ -1,0 +1,11 @@
+{
+  "org": "adobe",
+  "site": "helix-website",
+  "ref": "main",
+  "sources": [{ "prefix": "", "origin": "https://www.aem.live" }],
+  "fragments": [],
+  "sheets": [],
+  "force": {},
+  "ignore": ["^/(modals|fragments)/", "^/drafts/"],
+  "sheet": "/redirects.json"
+}

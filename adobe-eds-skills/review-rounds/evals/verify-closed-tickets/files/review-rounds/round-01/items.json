@@ -1,0 +1,10 @@
+{
+  "round": 1,
+  "received": "2026-11-26",
+  "from": "email of Nov 26",
+  "items": [
+    { "id": "R1-01", "quote": "The Documentation page has no main heading", "page": "/docs/", "path": "/docs/", "key": "a1", "class": "content", "fix": "F1-01" },
+    { "id": "R1-02", "quote": "Please title the Sitemap page \"Sitemaps and indexes\", as agreed in the workshop", "page": "/developer/sitemap", "path": "/developer/sitemap", "key": "a2", "class": "content", "fix": "F1-02" },
+    { "id": "R1-03", "quote": "The pictures have no alt text", "page": "/docs/", "path": "/docs/", "key": "a3", "class": "content", "fix": "F1-03" }
+  ]
+}

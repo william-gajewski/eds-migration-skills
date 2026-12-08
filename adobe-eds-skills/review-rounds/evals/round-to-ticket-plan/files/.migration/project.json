@@ -1,0 +1,10 @@
+{
+  "type": "migration",
+  "brand": "none",
+  "sites": {
+    "helix-website": {
+      "previewOrg": "adobe",
+      "previewSite": "helix-website"
+    }
+  }
+}
