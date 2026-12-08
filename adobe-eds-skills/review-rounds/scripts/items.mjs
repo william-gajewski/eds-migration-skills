@@ -3,7 +3,7 @@
 // path, mark a point made twice (in this round, or in an earlier one), and read each page to list
 // its blocks and find the block an item's "target" text is in.
 //
-// usage: node items.mjs [--round N] [--host preview|live] [--no-site] [--org o --site s]
+// usage: node items.mjs [--round N] [--host preview|live] [--no-site] [--org o --site s --ref main]
 //   --round: the round (default the latest); --host: whose pages to read (default preview, where the
 //   client reviews); --no-site: don't read pages (offline)
 //   writes the annotations back into review-rounds/round-NN/items.json, and items.md: a table of the
@@ -112,7 +112,7 @@ export async function annotate(opts = {}, log = console.log) {
   if (problems.length) md.push('## To fix in items.json', '', ...problems.map((p) => `- ${p}`), '');
   writeText(`${round.dir}/items.md`, md.join('\n'));
   log(`round ${n}: ${items.length} items; ${items.filter((i) => i.duplicateOf).length} repeat another in this round, ${items.filter((i) => i.seenIn).length} were raised before${problems.length ? `; ${problems.length} problems (see items.md)` : ''}`);
-  log(`table: ${`${round.dir}/items.md`}`);
+  log(`table: ${round.dir}/items.md`);
   return { n, items, pages, problems };
 }
 

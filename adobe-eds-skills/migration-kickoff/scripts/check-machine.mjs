@@ -116,7 +116,8 @@ const typst = works('typst') || dirs(pkgs).filter((d) => /Typst\.Typst/i.test(d)
   .flatMap((d) => dirs(path.join(pkgs, d)).map((s) => path.join(pkgs, d, s, 'typst.exe')))
   .find((p) => fs.existsSync(p) && works(p));
 const offPath = (found, cmd) => (found && found !== cmd ? ' (not on this shell\'s PATH; open a new terminal. The PDF scripts find it anyway)' : '');
-const noPdf = 'project-intake, progress-report and project-outtake then write Markdown only, no PDF';
+const PDF_SKILLS = 'project-intake, progress-report, project-outtake and review-rounds';
+const noPdf = `${PDF_SKILLS} then write Markdown only, no PDF`;
 if (pandoc) add('ok', `pandoc${offPath(pandoc, 'pandoc')}`);
 else add('warn', 'pandoc not found', noPdf, pick('winget install JohnMacFarlane.Pandoc', 'brew install pandoc'));
 // the PDF template needs typst 0.12 (sticky headings)
@@ -129,7 +130,7 @@ else add('ok', `typst ${typstVersion}${offPath(typst, 'typst')}`);
 // ---- the PDF template, brands and fonts, in the plugin's shared/pdf/ ----
 const kit = await import('../../shared/pdf/render.mjs').then((m) => m.checkKit(typst)).catch((e) => ({ ok: false, problems: [e.message] }));
 if (kit.ok) add('ok', `PDF brands: ${kit.brands.join(', ')} (default ${kit.defaultBrand})`);
-else add('warn', 'PDF brand kit has problems', `${kit.problems.map((p) => p.replace(/\.$/, '')).join('; ')}. The PDFs of project-intake, progress-report and project-outtake can fail or lose their brand`, 'update the plugin (claude plugin update adobe-eds-skills@wgajewski-skills), or fix shared/pdf/ in your clone');
+else add('warn', 'PDF brand kit has problems', `${kit.problems.map((p) => p.replace(/\.$/, '')).join('; ')}. The PDFs of ${PDF_SKILLS} can fail or lose their brand`, 'update the plugin (claude plugin update adobe-eds-skills@wgajewski-skills), or fix shared/pdf/ in your clone');
 
 // ---- AEM CLI and GitHub CLI ----
 const aem = version('aem', ['--version'], WIN);

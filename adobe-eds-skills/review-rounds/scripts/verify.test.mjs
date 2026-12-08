@@ -125,14 +125,16 @@ test('verify.mjs --apply comments with the evidence, reopens what failed, and re
     assert.match(adfText(json(comment).body), /the fix isn't there yet\. .*\/footer doesn't contain "Careers"/);
     const saved = JSON.parse(fs.readFileSync('.migration/review-log.json', 'utf8'));
     assert.equal(saved.fixes['F1-02'].verified.result, 'pass');
+    assert.deepEqual(saved.fixes['F1-02'].verified.items, ['R1-03'], 'the items the check covers');
     assert.equal(saved.fixes['F1-03'].verified.result, 'fail');
     assert.equal(saved.fixes['F1-04'].verified, undefined, 'still in progress: not checked');
+    assert.match(fs.readFileSync(r.file, 'utf8'), /## Done in Jira\n\n- WEB-101 \(F1-01\): passed; commented\n- WEB-102 \(F1-02\): passed; commented\n- WEB-103 \(F1-03\): failed; commented and reopened\n/);
 
     // the client's reply: fixed items link to the page, repeats point at the first, questions listed
     const out = reply({ round: 1 }, quiet);
     const md = fs.readFileSync(out.file, 'utf8');
     assert.match(md, /^---\ntitle: "Review round 1: our answers"\nsubtitle: "Your comments of December 2, 2026 \(email of Dec 2\)"/);
-    assert.match(md, /You made 7 points: 1 we'll fix, 3 fixed, 1 work as the current site does, 1 out of scope, 1 need more from you\./);
+    assert.match(md, /You made 7 points: 1 we'll fix, 3 fixed, 1 works as the current site does, 1 out of scope, 1 needs more from you\./);
     assert.match(md, /\| 1 \| \/about-us \| The hero image is cut off on my phone \| Fixed\. \| \[\/about-us\]\(https:\/\/main--www--acme\.aem\.page\/about-us\) \|/);
     assert.match(md, /\| 2 \| \/careers \| Hero photo cropped \\\| on mobile \| Same point as 1\. Fixed\. \|/);
     assert.match(md, /\| 7 \| \/footer \| Careers link missing from the footer \| We'll fix this\. \| {2}\|/);
@@ -141,7 +143,61 @@ test('verify.mjs --apply comments with the evidence, reopens what failed, and re
     assert.deepEqual(out.summary.waitingOnClient, ['R1-06']);
     assert.equal(out.summary.fixed, 3);
     assert.equal(out.summary.tickets, 3);
+
+    // round 2 raises the phone number again, on F1-02 (tickets.mjs adds R2-01 to its record): the
+    // new point isn't fixed by the earlier check, and the fix is checked again
+    const log = JSON.parse(fs.readFileSync('.migration/review-log.json', 'utf8'));
+    log.fixes['F1-02'].items.push('R2-01');
+    fs.writeFileSync('.migration/review-log.json', JSON.stringify(log));
+    fs.mkdirSync('review-rounds/round-02', { recursive: true });
+    fs.writeFileSync('review-rounds/round-02/items.json', JSON.stringify({
+      round: 2,
+      received: '2026-12-09',
+      items: [{
+        id: 'R2-01', quote: 'The number is still wrong', path: '/contact', class: 'content', fix: 'F1-02',
+      }],
+    }));
+    const second = fs.readFileSync(reply({ round: 2 }, quiet).file, 'utf8');
+    assert.match(second, /\| 1 \| \/contact \| The number is still wrong \| We'll fix this\. \| {2}\|/, 'not "Fixed": the check came before this point');
+    assert.match(fs.readFileSync(reply({ round: 1 }, quiet).file, 'utf8'), /\| 3 \| \/contact \| The phone number is wrong \| Fixed\. \|/, 'round 1\'s point stays fixed');
+    const again = await verify({ statuses: 'statuses.json', offline: true }, quiet);
+    assert.ok(again.rows.some((x) => x.fix === 'F1-02'), 'checked again for R2-01');
+    assert.ok(!again.rows.some((x) => x.fix === 'F1-01'), 'F1-01 passed for every item it has');
+
+    // the report of what --apply did is kept: a later run that day takes the next name
+    assert.match(again.file, /verify-\d{4}-\d{2}-\d{2}-2\.md$/);
+    assert.match(fs.readFileSync(r.file, 'utf8'), /## Done in Jira/);
+    assert.equal((await verify({ statuses: 'statuses.json', offline: true }, quiet)).file, again.file, 'a dry run\'s report is written over');
   }, SIGN_IN);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('verify.mjs --apply: a person\'s fail on a ticket still open gets a comment, not a reopening', async () => {
+  const dir = files();
+  const fetchFn = standIn(site);
+  await inProject(dir, fetchFn, async () => {
+    const r = await verify({ apply: true, result: ['F1-04=fail'], note: ['F1-04=Lorem is still in the intro'] }, quiet);
+    const f4 = r.rows.find((x) => x.fix === 'F1-04');
+    assert.deepEqual([f4.status, f4.result, f4.action], ['In Progress', 'fail', 'comment']);
+    const touched = fetchFn.calls.filter((c) => c.url.includes('WEB-104')).map((c) => `${c.method} ${new URL(c.url).pathname}`);
+    assert.deepEqual(touched, ['POST /rest/api/3/issue/WEB-104/comment'], 'no transition for a ticket still in progress');
+    assert.match(fs.readFileSync(r.file, 'utf8'), /- WEB-104 \(F1-04\): failed, the ticket still open; commented/);
+  }, SIGN_IN);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('verify.mjs: a fix named that has no ticket stops the run; without a site a text check is an error', async () => {
+  const dir = files();
+  const fetchFn = standIn(site);
+  await inProject(dir, fetchFn, async () => {
+    await assert.rejects(verify({ result: ['F9-01=pass'], statuses: 'statuses.json', offline: true }, quiet), /--result F9-01: no fix by that id has a ticket in \.migration\/review-log\.json \(F1-01, F1-02, F1-03, F1-04\)/);
+    await assert.rejects(verify({ note: ['F1-1=looked fine'], statuses: 'statuses.json', offline: true }, quiet), /--note F1-1: no fix by that id/);
+    fs.rmSync('.migration/project.json');
+    const r = await verify({ statuses: 'statuses.json', offline: true }, quiet);
+    assert.deepEqual(r.rows.map((x) => [x.fix, x.result]), [['F1-01', 'look'], ['F1-02', 'error'], ['F1-03', 'error']]);
+    assert.match(r.rows[1].how, /no site to read the page on/);
+    assert.equal(fetchFn.calls.length, 0);
+  });
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

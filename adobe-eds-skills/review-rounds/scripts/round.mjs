@@ -36,12 +36,12 @@ export function listRounds(log = console.log) {
   const ledger = loadLog();
   return all.map((n) => {
     const dir = roundDir(n);
-    const items = readJson(`${dir}/items.json`, { items: [] }).items || [];
+    const round = readJson(`${dir}/items.json`, {});
+    const items = round.items || [];
     const fixes = readJson(`${dir}/fixes.json`, { fixes: [] }).fixes || [];
     const ticketed = fixes.filter((f) => ledger.fixes[f.id]?.ticket).length;
     const triaged = items.filter((i) => CLASSES.includes(i.class)).length;
-    const meta = readJson(`${dir}/items.json`, {});
-    log(`round ${pad(n)} (${meta.received || '?'}${meta.from ? `, ${meta.from}` : ''}): ${items.length} items, ${triaged} triaged; ${fixes.length} fixes, ${ticketed} with a ticket`);
+    log(`round ${pad(n)} (${round.received || '?'}${round.from ? `, ${round.from}` : ''}): ${items.length} items, ${triaged} triaged; ${fixes.length} fixes, ${ticketed} with a ticket`);
     return {
       n, items: items.length, triaged, fixes: fixes.length, ticketed,
     };

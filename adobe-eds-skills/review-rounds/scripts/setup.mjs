@@ -14,15 +14,17 @@
 //   --type: the issue type for every fix (default Task); --content-type for content fixes, and
 //   --code-type for block, styles and fragment fixes, when they differ
 //   --label: added to every ticket (repeat it); --epic: the parent for every ticket
-//   --reopen: the transition that reopens a ticket whose fix failed its check (default: the first
-//   one back to a To Do status)
+//   --reopen: the transition that reopens a ticket whose fix failed its check, or that the client
+//   raised again once it was closed (default: the first one back to a To Do status)
 //   --client-sees-jira: the client can open the tickets, so the reply may name them
+//   --force: write the settings again, keeping what isn't passed: the namespace (the tickets' labels
+//   carry it), "fields", "components" and the rest; it also replaces settings that don't load
 //   --check: test the settings there are, writing nothing
 //   writes .migration/jira.json (no secrets); changes nothing in Jira
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  CONFIG, JIRA_UA, checkHosts, jiraClient, loadCredentials, loadConfig,
+  CONFIG, FILLED_FIELDS, JIRA_UA, checkHosts, jiraClient, loadCredentials, loadConfig,
 } from './lib/jira.mjs';
 import {
   detectSite, isMain, parseArgs, run,
@@ -39,14 +41,29 @@ function ensureLine(file, line, why) {
 }
 
 export async function setup(opts = {}, log = console.log) {
-  const existing = loadConfig({ optional: true });
+  // the settings there are; --force replaces a file that doesn't load, keeping what it can read
+  let existing = null;
+  try {
+    existing = loadConfig({ optional: true });
+  } catch (e) {
+    if (!opts.force) throw new Error(`${e.message} (setup.mjs --force writes it again)`);
+    try {
+      const raw = JSON.parse(fs.readFileSync(CONFIG, 'utf8'));
+      existing = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
+    } catch (e2) {
+      existing = null;
+    }
+  }
   if (existing && !opts.force && !opts.check) throw new Error(`${CONFIG} exists: pass --force to write it again, or --check to test it`);
+  if (opts.check && !existing) throw new Error(`no ${CONFIG} to check: run setup.mjs --site https://<team>.atlassian.net --project <KEY> first`);
   const conf = opts.check ? existing : {
-    site: opts.site, project: String(opts.project || '').toUpperCase(),
+    ...(existing || {}),
+    site: opts.site || existing?.site,
+    project: String(opts.project || existing?.project || '').toUpperCase(),
   };
-  if (!conf?.site) throw new Error('usage: node setup.mjs --site https://<team>.atlassian.net --project <KEY>');
+  if (!conf.site) throw new Error('usage: node setup.mjs --site https://<team>.atlassian.net --project <KEY>');
   checkHosts(conf.site, null, '--site');
-  if (!/^[A-Z][A-Z0-9_]+$/.test(conf.project || '')) throw new Error(`--project ${opts.project}: expected a project key, e.g. WEB`);
+  if (!/^[A-Z][A-Z0-9_]+$/.test(conf.project || '')) throw new Error(`--project ${opts.project || ''}: expected a project key, e.g. WEB`);
   conf.site = new URL(conf.site).origin;
   const creds = loadCredentials();
 
@@ -72,24 +89,25 @@ export async function setup(opts = {}, log = console.log) {
   const names = types.filter((t) => !t.subtask).map((t) => t.name);
   log(`project ${project.key}: ${project.name}${project.style ? ` (${project.style === 'next-gen' ? 'team-managed' : 'company-managed'})` : ''}; issue types: ${names.join(', ')}`);
   if (!opts.check) {
-    conf.namespace = slug(typeof opts.namespace === 'string' ? opts.namespace : (detectSite({})?.site || path.basename(process.cwd())));
-    const base = opts.type || 'Task';
-    conf.issueTypes = { default: base };
-    if (opts['content-type']) conf.issueTypes.content = opts['content-type'];
-    if (opts['code-type']) ['block', 'styles', 'fragment'].forEach((c) => { conf.issueTypes[c] = opts['code-type']; });
-    conf.labels = [].concat(opts.label || []).filter((l) => typeof l === 'string' && l);
+    // the namespace is chosen once: changing it would lose the tickets already filed under it
+    if (typeof opts.namespace === 'string') conf.namespace = slug(opts.namespace);
+    else if (!existing) conf.namespace = slug(detectSite({})?.site || path.basename(process.cwd()));
+    conf.issueTypes = { default: 'Task', ...(existing?.issueTypes || {}) };
+    if (opts.type) conf.issueTypes.default = String(opts.type);
+    if (opts['content-type']) conf.issueTypes.content = String(opts['content-type']);
+    if (opts['code-type']) ['block', 'styles', 'fragment'].forEach((c) => { conf.issueTypes[c] = String(opts['code-type']); });
+    if (opts.label !== undefined || !existing) conf.labels = [].concat(opts.label || []).filter((l) => typeof l === 'string' && l);
     if (opts.epic) conf.epic = String(opts.epic);
     if (opts.prefix) conf.summaryPrefix = String(opts.prefix);
     if (opts.reopen) conf.reopen = String(opts.reopen);
-    conf.clientSeesJira = Boolean(opts['client-sees-jira']);
+    if (opts['client-sees-jira'] || !existing) conf.clientSeesJira = Boolean(opts['client-sees-jira']);
   }
   const wanted = [...new Set(Object.values(conf.issueTypes))];
   const missing = wanted.filter((w) => !names.some((n) => n.toLowerCase() === w.toLowerCase()));
   if (missing.length) throw new Error(`project ${project.key} has no issue type ${missing.join(', ')} (it has ${names.join(', ')}): pick one with --type`);
 
-  // 3. fields Jira requires that the tickets don't fill (summary, description, labels, parent and
-  // the issue type and project are filled; anything else needs a value in "fields")
-  const filled = new Set(['summary', 'description', 'labels', 'project', 'issuetype', 'reporter', 'parent', 'components', ...Object.keys(conf.fields || {})]);
+  // 3. fields Jira requires that the tickets don't fill: each needs a value in "fields"
+  const filled = new Set([...FILLED_FIELDS, ...Object.keys(conf.fields || {})]);
   const needs = [];
   for (const w of wanted) {
     const type = types.find((t) => t.name.toLowerCase() === w.toLowerCase());
@@ -102,7 +120,7 @@ export async function setup(opts = {}, log = console.log) {
 
   if (!opts.check) {
     const out = {
-      site: conf.site, api: conf.api, project: conf.project, namespace: conf.namespace, issueTypes: conf.issueTypes, labels: conf.labels, summaryPrefix: conf.summaryPrefix || '', epic: conf.epic, components: conf.components || {}, fields: conf.fields || {}, reopen: conf.reopen || null, clientSeesJira: conf.clientSeesJira,
+      site: conf.site, api: conf.api, project: conf.project, namespace: conf.namespace || '', issueTypes: conf.issueTypes, labels: conf.labels || [], summaryPrefix: conf.summaryPrefix || '', epic: conf.epic, components: conf.components || {}, fields: conf.fields || {}, reopen: conf.reopen || null, clientSeesJira: Boolean(conf.clientSeesJira),
     };
     if (!out.epic) delete out.epic;
     fs.mkdirSync(path.dirname(CONFIG), { recursive: true });

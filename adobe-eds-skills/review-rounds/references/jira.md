@@ -31,7 +31,9 @@ checked 2026-12-03). setup.mjs tries the site, then the gateway with the site's 
 
 ## 2. The settings: .migration/jira.json
 
-setup.mjs writes it. It holds no secrets; commit it.
+setup.mjs writes it. It holds no secrets; commit it. `setup.mjs --force` writes it again and keeps
+what isn't passed (the namespace, `fields`, `components` and the rest); edit the file to remove a
+value.
 
 ```json
 {
@@ -54,14 +56,14 @@ setup.mjs writes it. It holds no secrets; commit it.
 |:--|:--|
 | `site`, `api` | the Jira site, and where its API answers for this token |
 | `project` | the project key |
-| `namespace` | in each fix's label, `rr-<namespace>-<fix id>`. Every repository filing into the Jira project needs its own: two with the same, or none, share labels, and one would find and update the other's tickets. setup.mjs sets the site's name unless `--namespace` says otherwise. Don't change it once tickets are filed. |
+| `namespace` | in each fix's label, `rr-<namespace>-<fix id>`. Every repository filing into the Jira project needs its own: two with the same, or none, share labels, and one would find and update the other's tickets. setup.mjs sets the site's name unless `--namespace` says otherwise, and keeps it after that. Don't change it once tickets are filed. |
 | `issueTypes` | the issue type per class, with `default` for the rest |
 | `labels` | added to every ticket |
 | `summaryPrefix` | before every ticket's summary |
 | `epic` | the parent of every ticket (an epic, or any issue the project allows as parent) |
 | `components` | a component per class, by name |
-| `fields` | values for fields Jira requires that the tickets don't fill. setup.mjs and the plan list them by ID. The value's shape follows the field: `{ "value": "..." }` for a select, `[{ "value": "..." }]` for a multi-select, `{ "accountId": "..." }` for a user. |
-| `reopen` | the transition that reopens a ticket whose fix failed its check. Default: the first transition to a To Do status. |
+| `fields` | values for fields Jira requires that the tickets don't fill. setup.mjs and the plan list them by ID. The value's shape follows the field: `{ "value": "..." }` for a select, `[{ "value": "..." }]` for a multi-select, `{ "accountId": "..." }` for a user. Where Priority is required, each fix gives its own `priority` instead. |
+| `reopen` | the transition that reopens a ticket: when its fix failed its check (verify.mjs), and when the client raised a closed ticket's point again (tickets.mjs). Default: the first transition to a To Do status. |
 | `clientSeesJira` | whether the client can open the tickets, so the reply may name them |
 
 ## 3. What a ticket holds
@@ -97,6 +99,15 @@ With nothing missing the ticket is left alone. So `--apply` can run again after 
 refused upload, a lost connection) or a fix to the triage without saying anything twice. Don't
 rename a fix's `id`, or change the `namespace`, once it has a ticket: the label is how it's found.
 
+When the ticket is closed and the round raises new points on it, `--apply` reopens it (the `reopen`
+transition), then adds the comment. Reopening first means that if it fails, the next run still sees
+the points as new and tries again. An update with no new point, such as finishing an upload, leaves
+the status alone, and so does a run after the team has closed the ticket again. The transition is
+looked up while planning: without one, the plan lists it and `--apply` writes nothing.
+
+A team-managed board with a backlog shows new tickets in the backlog, not its columns, until
+someone moves them (checked 2026-12-08).
+
 ## 5. Checking fixes: comments and reopening
 
 verify.mjs reads the tickets' statuses (or a file, `--statuses`), and checks each fix whose ticket
@@ -105,9 +116,18 @@ is closed (status category Done). With `--apply`:
 - a pass gets a comment with how it was checked, and the evidence attached;
 - a fail gets the same comment, and the `reopen` transition. The transition is looked up for every
   failed fix before anything is written: without one, the run stops with nothing changed, and says
-  to set `reopen`.
+  to set `reopen`. A fix a person failed (`--result F1-02=fail`) while its ticket is still open
+  only gets the comment: its ticket stays where the team has it.
 
-The record keeps each result, so a fix that passed isn't checked again unless `--all` asks.
+A `--result`, `--evidence` or `--note` for a fix with no ticket in the record stops the run.
+
+The record keeps each result, with the items the check covered. A fix that passed isn't checked
+again unless `--all` asks, or the client raised it again since: an item added after the check isn't
+covered, so the fix is checked again once its ticket is closed, and the reply doesn't call that
+item fixed.
+
+The day's report is `review-rounds/verify-<date>.md`, and it ends with what `--apply` did in Jira.
+A report with that record is kept: a later run that day writes `verify-<date>-2.md`.
 
 ## 6. Limits and errors
 
@@ -122,3 +142,4 @@ one ticket at a time, and on a 429 wait for `Retry-After` and try again (three t
 | 403 "XSRF check failed" | the request carried a browser's user agent. Jira refuses such a POST whatever `X-Atlassian-Token` says, so the scripts send `JIRA_UA`, which names the tool (checked 2026-12-03). |
 | 400 on create | a required field without a value (put it in `fields`), a field not on the create screen, a component or label the project refuses, or a parent that isn't allowed |
 | 404 | the project key, the issue or the transition isn't there, or the account can't see it |
+| no answer (`ENOTFOUND`, `ECONNRESET`) | the network, a proxy or VPN, or a site name that doesn't exist |

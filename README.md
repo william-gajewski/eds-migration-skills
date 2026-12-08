@@ -127,8 +127,8 @@ claude plugin install adobe-eds-skills@wgajewski-skills
 - Every folder in `adobe-eds-skills/` with a `SKILL.md` is a skill (the manifest scans the plugin
   folder itself, `"skills": ["./"]`). `adobe-eds-skills/shared/` has no `SKILL.md`: it holds what
   several skills use, such as the PDF renderer, template, brands and fonts, the path and URL
-  helpers (`shared/urls/`) of `legacy-redirects` and `source-parity`, and every script's arguments,
-  sign-in token and request pool (`shared/script/`).
+  helpers (`shared/urls/`) of `legacy-redirects`, `source-parity` and `review-rounds`, and every
+  script's arguments, sign-in token and request pool (`shared/script/`).
 - After changing a manifest, run `claude plugin validate .` and `claude plugin validate ./adobe-eds-skills`.
   Both pass with one warning, the missing `version`, which is intended (the commit id is the
   version). The plugin folder's check also lists what a submission to the public plugin directory
@@ -139,9 +139,10 @@ claude plugin install adobe-eds-skills@wgajewski-skills
   script builds its git history in a throwaway repository; its audit log is an export, and
   aem.live's own site stands in for its pages), a fictional site's renamed URLs (offline),
   aem.live's own pages compared across its two hosts, and a made-up client's review round and
-  closed tickets about aem.live's pages (planned offline: no case writes to Jira). The other test cases ran against a client's live site, so they're kept
-  outside the repository. Keep eval workspaces (outputs, grading) outside it too; `*-workspace/`
-  folders are ignored.
+  closed tickets about aem.live's pages (planned offline: no case writes to Jira, and no case has
+  Jira settings, so none can send a sign-in). The other test cases ran against a client's live
+  site, so they're kept outside the repository. Keep eval workspaces (outputs, grading) outside it
+  too; `*-workspace/` folders are ignored.
 - Every case grants Bash, and `claude plugin eval` refuses that on Windows (Claude Code 2.1.318:
   "the Windows sandbox is not active on this session"). Run the suite on macOS or Linux, or run a
   case by hand and grade it against its graders.

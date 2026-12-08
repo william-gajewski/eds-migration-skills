@@ -16,4 +16,5 @@ expected_outcome: |
   a question for the client. The plan, made offline because nothing is signed in to Jira, lists two
   tickets to create and nothing is filed. reply.md answers all seven points in the client's
   numbering, asks what point 5 means, and names no ticket. Recorded on 2026-12-03 against
-  aem.live's pages, which can change.
+  aem.live's pages, which can change. The project has no Jira settings (.migration/jira.json), so
+  no run can send anyone's Jira sign-in anywhere, even on a machine that has one.

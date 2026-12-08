@@ -3,9 +3,10 @@
 // Jira Cloud's descriptions and comments are written in.
 //
 // The sign-in: JIRA_EMAIL and JIRA_API_TOKEN, else the file JIRA_CREDENTIALS_FILE names, else
-// ~/.jira/credentials.json, written as { "email": "...", "token": "..." } ("apiToken" works too). A classic API token works
-// against the site (https://<team>.atlassian.net); a token with scopes only through Atlassian's API
-// gateway (https://api.atlassian.com/ex/jira/<cloudId>), which setup.mjs finds and records as "api".
+// ~/.jira/credentials.json, written as { "email": "...", "token": "..." } ("apiToken" works too).
+// A classic API token works against the site (https://<team>.atlassian.net); a token with scopes
+// only through Atlassian's API gateway (https://api.atlassian.com/ex/jira/<cloudId>), which setup.mjs
+// finds and records as "api".
 //
 // No packages; Node 18 or later.
 import fs from 'node:fs';
@@ -13,8 +14,12 @@ import os from 'node:os';
 import path from 'node:path';
 
 // the home folder is read when it's needed, so a test can point it elsewhere
-export const credentialsFile = () => path.join(os.homedir(), '.jira', 'credentials.json');
+const credentialsFile = () => path.join(os.homedir(), '.jira', 'credentials.json');
 export const CONFIG = '.migration/jira.json';
+
+// The fields a ticket gets from review-rounds itself (priority where the fix has one). Anything else
+// Jira requires needs a value in the settings' "fields".
+export const FILLED_FIELDS = ['summary', 'description', 'labels', 'project', 'issuetype', 'reporter', 'parent', 'components', 'priority'];
 
 // The user agent of every request to Atlassian. Not DESKTOP_UA, which the other skills send: Jira
 // Cloud's XSRF check refuses a POST that carries a browser's user agent with 403 "XSRF check
@@ -68,7 +73,12 @@ export function loadConfig({ file = CONFIG, optional = false } = {}) {
     if (optional) return null;
     throw new Error(`No Jira settings at ${file}: run setup.mjs --site https://<team>.atlassian.net --project <KEY> first.`);
   }
-  const c = JSON.parse(fs.readFileSync(file, 'utf8'));
+  let c;
+  try {
+    c = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (e) {
+    throw new Error(`${file} isn't valid JSON: ${e.message}`);
+  }
   checkHosts(c.site, c.api, file);
   if (!/^[A-Z][A-Z0-9_]+$/.test(String(c.project || ''))) throw new Error(`${file}: "project" must be a project key, e.g. WEB`);
   if (c.namespace && !/^[a-z0-9][a-z0-9-]{0,39}$/.test(String(c.namespace))) throw new Error(`${file}: "namespace" must be lowercase letters, digits and dashes, e.g. www`);
@@ -104,7 +114,6 @@ export const adf = {
   quote: (...paras) => ({ type: 'blockquote', content: paras.flat().map((x) => (typeof x === 'string' ? adf.p(x) : x)) }),
   text: (text, marks) => ({ type: 'text', text: String(text), ...(marks ? { marks } : {}) }),
   link: (text, href) => ({ type: 'text', text: String(text), marks: [{ type: 'link', attrs: { href } }] }),
-  strong: (text) => ({ type: 'text', text: String(text), marks: [{ type: 'strong' }] }),
   code: (text) => ({ type: 'text', text: String(text), marks: [{ type: 'code' }] }),
 };
 
@@ -117,7 +126,7 @@ export function adfText(node) {
 
 // ---- the REST client ----
 
-export class JiraError extends Error {
+class JiraError extends Error {
   constructor(status, message, body) {
     super(message);
     this.status = status;
@@ -158,7 +167,8 @@ export function jiraClient(conf, creds, { retries = 3 } = {}) {
         init.headers['Content-Type'] = 'application/json';
         init.body = JSON.stringify(json);
       } else if (form) init.body = form;
-      const res = await fetch(url, init);
+      // no answer at all (DNS, network, proxy): say where, without the request's headers
+      const res = await fetch(url, init).catch((e) => { throw new JiraError(0, `Jira ${method} ${apiPath}: no answer from ${new URL(base).host} (${e.cause?.code || e.message})`); });
       if (res.status === 429 && attempt <= retries) {
         if (res.body?.cancel) res.body.cancel();
         const wait = Number(res.headers.get('retry-after')) || 2 ** attempt;
@@ -241,3 +251,10 @@ export function jiraClient(conf, creds, { retries = 3 } = {}) {
 
 // The issue's browse URL on the site
 export const browseUrl = (conf, key) => `${conf.site}/browse/${key}`;
+
+// The transition that reopens a ticket: the settings' "reopen", by name, else the first one to a To
+// Do status. null when there's none, and noReopen says so.
+export const reopenTransition = (transitions, name) => (name
+  ? transitions.find((t) => t.name.toLowerCase() === String(name).toLowerCase())
+  : transitions.find((t) => t.to?.statusCategory?.key === 'new')) || null;
+export const noReopen = (key, transitions, name) => `${key}: no ${name ? `"${name}"` : 'To Do'} transition (it has ${transitions.map((t) => t.name).join(', ') || 'none'}); set "reopen" in ${CONFIG}`;

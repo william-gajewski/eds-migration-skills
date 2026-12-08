@@ -36,8 +36,9 @@ the project and its issue types, and the fields Jira requires that the tickets d
 those a value in `.migration/jira.json`'s `"fields"` (see `references/jira.md`). It writes
 `.migration/jira.json` (no secrets), adds `review-rounds/` to `.hlxignore` and
 `review-rounds/*/inputs/` to `.gitignore`. Commit both. The settings' `namespace` (the site's name
-unless `--namespace` says otherwise) goes in every fix's label; when several projects file into
-one Jira project, each needs its own.
+unless `--namespace` says otherwise) goes in every fix's label; when several repositories file into
+one Jira project, each needs its own. `--force` writes the settings again and keeps what isn't
+passed, the namespace above all.
 
 ## Each round
 
@@ -116,9 +117,11 @@ node <skill>/scripts/tickets.mjs --apply    # file it, once the person has read 
 The plan shows each ticket to create or update: issue type, summary, labels, the description with
 the client's words, the pages that use the block (from the live query index), and the screenshots
 to attach. Go through it with the person, then `--apply`. It records each ticket in
-`.migration/review-log.json`; commit it. A run again, or a later round, updates the fix's ticket
-with only what it lacks (a comment with the new points, the round's label, the round's
-screenshots) and never files it twice, also after a run that stopped part-way.
+`.migration/review-log.json` and writes the plan again with the tickets' keys; commit both. A run
+again, or a later round, updates the fix's ticket with only what it lacks (a comment with the new
+points, the round's label, the round's screenshots) and never files it twice, also after a run that
+stopped part-way. A closed ticket the client raises again is reopened first (the settings'
+`reopen` transition, else the first back to To Do); the plan says which.
 
 If the triage is incomplete, the plan stops and lists what to fix. If Jira requires a field the
 tickets don't fill, `--apply` refuses until `.migration/jira.json` gives it.
@@ -144,8 +147,9 @@ For every fix whose ticket the team has closed, a text check reads the page on p
 live` after publishing). A look needs a person: capture the page with source-parity's
 `capture.mjs` or `interact.mjs` at the width, look, then pass
 `--result F1-02=pass --evidence F1-02=<screenshot>`. With `--apply` it comments the evidence on
-each ticket and reopens the ones that failed. Run `reply.mjs` again: verified points read "Fixed",
-with a link to check.
+each ticket and reopens the closed ones that failed. Run `reply.mjs` again: verified points read
+"Fixed", with a link to check. A point the client raises again after its fix passed isn't fixed by
+that check: the fix is checked again once its ticket is closed.
 
 ### 8. Keep the project's record
 

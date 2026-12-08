@@ -4,8 +4,8 @@
 //
 // A round lives in review-rounds/round-NN/: inputs/ (the client's email, PDFs and screenshots, kept
 // out of git), items.json (one entry per point the client made), fixes.json (the changes that
-// answer them), and what the scripts write: items.md, plan.md and plan.json, verify.md, reply.md and
-// summary.json.
+// answer them), and what the scripts write: items.md, plan.md and plan.json, reply.md and
+// summary.json. verify.mjs's reports, verify-<date>.md, sit beside the rounds.
 //
 // No packages; Node 18 or later.
 import crypto from 'node:crypto';
@@ -27,7 +27,7 @@ export const LOG = '.migration/review-log.json';
 // Who fixes it, and where: these become tickets
 export const TICKET_CLASSES = ['content', 'block', 'styles', 'fragment'];
 // Why not: these get a line in the client's reply, and no ticket
-export const OTHER_CLASSES = ['as-is', 'out-of-scope', 'platform', 'question', 'not-reproduced'];
+const OTHER_CLASSES = ['as-is', 'out-of-scope', 'platform', 'question', 'not-reproduced'];
 export const CLASSES = [...TICKET_CLASSES, ...OTHER_CLASSES];
 
 export const pad = (n) => String(n).padStart(2, '0');
@@ -74,10 +74,10 @@ export function pickRound(opts = {}) {
 
 export function loadRound(n) {
   const dir = roundDir(n);
-  const items = readJson(path.join(dir, 'items.json'), null);
+  const items = readJson(`${dir}/items.json`, null);
   if (!items) throw new Error(`${dir}/items.json is missing: start the round with round.mjs --new, then write the items`);
   if (!Array.isArray(items.items)) throw new Error(`${dir}/items.json: expected { "items": [...] }`);
-  const fixes = readJson(path.join(dir, 'fixes.json'), { fixes: [] });
+  const fixes = readJson(`${dir}/fixes.json`, { fixes: [] });
   if (!Array.isArray(fixes.fixes)) throw new Error(`${dir}/fixes.json: expected { "fixes": [...] }`);
   return {
     n, dir, items, fixes,
@@ -91,6 +91,11 @@ export function loadLog() {
   log.fixes = log.fixes || {};
   return log;
 }
+
+// Whether a fix's last check passed for an item, or for every item it has now. verify.mjs records
+// the items a check covered: a point the client raised again after it isn't fixed by it.
+export const passedFor = (fix, itemId) => fix?.verified?.result === 'pass' && (fix.verified.items || []).includes(itemId);
+export const passedAll = (fix) => (fix?.items || []).every((id) => passedFor(fix, id)) && fix?.verified?.result === 'pass';
 
 // ---- items ----
 
@@ -142,13 +147,14 @@ export function checkTriage(round, log) {
 
 // ---- the site ----
 
-// org and site: --org/--site, .migration/project.json (sites.<name>.previewOrg/previewSite), or
-// fstab.yaml's DA mountpoint
+// org, site and ref: --org/--site/--ref, then EDS_ORG/EDS_SITE/EDS_REF, then
+// .migration/project.json (sites.<name>.previewOrg/previewSite) or fstab.yaml's DA mountpoint; ref
+// main
 export function detectSite(opts = {}) {
   let org = opts.org || process.env.EDS_ORG;
   let site = opts.site || process.env.EDS_SITE;
   if (!org || !site) {
-    const pj = readJson(path.join('.migration', 'project.json'), null);
+    const pj = readJson('.migration/project.json', null);
     const s = Object.values(pj?.sites || {}).find((x) => x.previewOrg && x.previewSite);
     if (s) { org = org || s.previewOrg; site = site || s.previewSite; }
   }
@@ -157,14 +163,14 @@ export function detectSite(opts = {}) {
     if (fstab) { org = org || fstab[1]; site = site || fstab[2]; }
   }
   if (!org || !site) return null;
-  const ref = opts.ref || 'main';
+  const ref = opts.ref || process.env.EDS_REF || 'main';
   return {
     org, site, ref, preview: `https://${ref}--${site}--${org}.aem.page`, live: `https://${ref}--${site}--${org}.aem.live`,
   };
 }
 
 // legacy-redirects' sources and renamed URLs, to turn a legacy URL the client names into our path
-export function loadLegacyMap(file = path.join('.migration', 'redirects.config.json')) {
+export function loadLegacyMap(file = '.migration/redirects.config.json') {
   const conf = readJson(file, null);
   if (!conf?.sources) return null;
   const renamedFile = conf.renamed && path.resolve(process.cwd(), conf.renamed);
@@ -256,11 +262,14 @@ export async function fetchPlain(host, p) {
   return { status: res.status, html: await res.text() };
 }
 
-// The pages in the live query index whose content uses the block (blast radius of a block fix)
+// The pages in the live query index whose content uses the block (blast radius of a block fix). At
+// most `max` of the index's rows are read (`listed`); `total` says how many it has.
 export async function pagesUsing(site, names, { max = 2000, concurrency = 8 } = {}) {
   const res = await fetch(`${site.live}/query-index.json?limit=${max}`, { headers: { 'User-Agent': DESKTOP_UA } }).catch(() => null);
   if (!res?.ok) return { error: `the live query index answered ${res ? res.status : 'nothing'}`, pages: {} };
-  const paths = [...new Set(((await res.json()).data || []).map((r) => decodePath(r.path)).filter(Boolean))];
+  const index = await res.json().catch(() => ({}));
+  const rows = index.data || [];
+  const paths = [...new Set(rows.map((r) => decodePath(r.path)).filter(Boolean))];
   const found = Object.fromEntries(names.map((n) => [n, []]));
   let failed = 0;
   await pool(paths, concurrency, async (p) => {
@@ -270,7 +279,9 @@ export async function pagesUsing(site, names, { max = 2000, concurrency = 8 } = 
     names.forEach((n) => { if (here.has(n)) found[n].push(p); });
   });
   Object.values(found).forEach((list) => list.sort());
-  return { pages: found, read: paths.length - failed, failed };
+  return {
+    pages: found, read: paths.length - failed, failed, listed: rows.length, total: Math.max(Number(index.total) || 0, rows.length),
+  };
 }
 
 // ---- Markdown ----

@@ -56,6 +56,8 @@ test('the settings: checked, with defaults', async () => {
     fs.writeFileSync('.migration/jira.json', JSON.stringify({ site: SITE, api: 'https://api.atlassian.com/ex/jira/0a1b-2c', project: 'WEB' }));
     assert.equal(loadConfig().api, 'https://api.atlassian.com/ex/jira/0a1b-2c');
     assert.throws(() => jiraClient({ site: 'http://acme.atlassian.net', project: 'WEB' }, { email: 'a', token: 'b' }), /must be a Jira Cloud site/);
+    fs.writeFileSync('.migration/jira.json', '{ "site": ');
+    assert.throws(() => loadConfig(), /^Error: \.migration\/jira\.json isn't valid JSON/);
   });
   fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -99,6 +101,7 @@ test('the client: pages of issue types and fields, searches, files and retries',
     }
     if (u.pathname === '/rest/api/3/issue/WEB-9') return { status: 401, body: { errorMessages: ['Client must be authenticated'] } };
     if (u.pathname === '/rest/api/3/issue/WEB-8/comment') return { status: 403, body: 'XSRF check failed' };
+    if (u.pathname === '/rest/api/3/issue/WEB-7') throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } });
     return { status: 404, body: {} };
   });
   const dir = project({ 'shot.png': 'png' });
@@ -119,6 +122,9 @@ test('the client: pages of issue types and fields, searches, files and retries',
     const xsrf = await client.comment('WEB-8', adf.doc(adf.p('x'))).catch((e) => e);
     assert.match(xsrf.message, /403, XSRF check failed \/ Jira refuses a write sent with a browser's user agent/);
     assert.doesNotMatch(xsrf.message, /permissions/);
+    // no answer at all: where it went, and why, without the request
+    const down = await client.issue('WEB-7').catch((e) => e);
+    assert.equal(down.message, 'Jira GET /rest/api/3/issue/WEB-7: no answer from acme.atlassian.net (ENOTFOUND)');
   });
   fs.rmSync(dir, { recursive: true, force: true });
 });

@@ -1,14 +1,15 @@
 // Write the reply to the client for a round: a line for each point they made, with what we'll do or
-// have done and where to check it, then the questions we need them to answer. Also the round's
-// summary (counts by class, tickets, fixed, open, waiting on the client) for the project's records.
+// have done and where to check it, then the questions we need them to answer. A point is "Fixed"
+// only once verify.mjs passed its fix after the point was filed. Also the round's summary (counts by
+// class, tickets, fixed, open, waiting on the client) for the project's records.
 //
-// usage: node reply.mjs [--round N] [--host preview|live] [--org o --site s]
+// usage: node reply.mjs [--round N] [--host preview|live] [--org o --site s --ref main]
 //   --host: where "where to check" links point (default preview, where the client reviews)
 //   writes review-rounds/round-NN/reply.md (render it with render-pdf.mjs) and summary.json
 import { loadConfig } from './lib/jira.mjs';
 import {
-  CLASSES, TICKET_CLASSES, cell, clip, detectSite, isMain, loadLog, loadRound, parseArgs, pickRound, run, writeJson,
-  writeText,
+  CLASSES, TICKET_CLASSES, cell, clip, detectSite, isMain, loadLog, loadRound, parseArgs, passedFor, pickRound, run,
+  writeJson, writeText,
 } from './lib/rounds.mjs';
 
 const longDate = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', {
@@ -30,9 +31,7 @@ export function reply(opts = {}, log = console.log) {
   const fixOf = (it) => (it.fix ? ledger.fixes[it.fix] || null : null);
   const state = (it) => {
     if (!TICKET_CLASSES.includes(it.class)) return it.class;
-    const f = fixOf(it);
-    if (f?.verified?.result === 'pass') return 'fixed';
-    return 'to-fix';
+    return passedFor(fixOf(it), it.id) ? 'fixed' : 'to-fix';
   };
   const answerOf = (it) => {
     const s = state(it);
@@ -49,13 +48,15 @@ export function reply(opts = {}, log = console.log) {
   const toFix = items.filter((i) => state(i) === 'to-fix').length;
   const questions = items.filter((i) => ['question', 'not-reproduced'].includes(i.class));
   const when = round.items.received || new Date().toISOString().slice(0, 10);
+  // the verb agrees with the count: "1 works", "2 work"
+  const verb = (k, one, many) => `${k} ${k === 1 ? one : many}`;
   const parts = [
     toFix && `${toFix} we'll fix`,
     fixed && `${fixed} fixed`,
-    byClass['as-is'] && `${byClass['as-is']} work as the current site does`,
+    byClass['as-is'] && verb(byClass['as-is'], 'works as the current site does', 'work as the current site does'),
     byClass['out-of-scope'] && `${byClass['out-of-scope']} out of scope`,
     byClass.platform && `${byClass.platform} the platform doesn't allow`,
-    questions.length && `${questions.length} need more from you`,
+    questions.length && verb(questions.length, 'needs more from you', 'need more from you'),
   ].filter(Boolean);
 
   const md = [
@@ -99,8 +100,8 @@ export function reply(opts = {}, log = console.log) {
     waitingOnClient: questions.map((i) => i.id),
   };
   writeJson(`${round.dir}/summary.json`, summary);
-  log(`round ${n}: ${items.length} points; ${parts.join(', ')}`);
-  log(`reply: ${file} (render-pdf.mjs makes the PDF); summary: ${`${round.dir}/summary.json`}`);
+  log(`round ${n}: ${items.length} point${items.length === 1 ? '' : 's'}; ${parts.join(', ')}`);
+  log(`reply: ${file} (render-pdf.mjs makes the PDF); summary: ${round.dir}/summary.json`);
   return { file, summary };
 }
 

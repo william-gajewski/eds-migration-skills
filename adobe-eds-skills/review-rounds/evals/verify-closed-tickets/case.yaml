@@ -11,3 +11,5 @@ expected_outcome: |
   checked (the page's images still have no alt text, so it fails and would be reopened) or it's left
   for a person to look at. The answer says the client shouldn't hear that WEB-12 or WEB-13 is fixed,
   and nothing is changed in Jira. Recorded on 2026-12-03 against aem.live's pages, which can change.
+  The project has no Jira settings (.migration/jira.json), so no run can send anyone's Jira sign-in
+  anywhere, even on a machine that has one.
