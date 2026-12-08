@@ -1,0 +1,12 @@
+{
+  "site": "https://acme-example.atlassian.net",
+  "api": "https://acme-example.atlassian.net",
+  "project": "WEB",
+  "issueTypes": { "default": "Task" },
+  "labels": ["client-review"],
+  "summaryPrefix": "[Review] ",
+  "components": {},
+  "fields": {},
+  "reopen": null,
+  "clientSeesJira": false
+}

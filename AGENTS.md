@@ -10,7 +10,7 @@ the skills, their scripts and the shared code fit together: [docs/ARCHITECTURE.m
   plugin, `adobe-eds-skills/`: skills for migrating a site to AEM Edge Delivery Services with
   Document Authoring (da.live).
 - The skills, in the order a project uses them: `migration-kickoff`, `project-intake`,
-  `source-parity`, `safe-publish`, `legacy-redirects`, `progress-report`, `project-outtake`.
+  `source-parity`, `safe-publish`, `legacy-redirects`, `review-rounds`, `progress-report`, `project-outtake`.
 - `plugin.json` sets no `version`, so every commit on `main` is a release. Teammates with
   auto-update get it within a session or two. Work on a branch, and merge only what's ready.
 
@@ -76,9 +76,12 @@ docs/ARCHITECTURE.md                how it fits together
 - A script that tests import guards its main with `isMain(import.meta.url)` and runs it through
   `run()`, so an error is one line and exit code 1.
 - Never print, log or write a token. The sign-in is `npx -y github:adobe-rnd/da-auth-helper token >
-  /dev/null` (`SIGN_IN` in `shared/script/token.mjs`).
-- Read-only unless asked: a write (a DA upload, a preview, a publish) needs an explicit flag
-  (upload.mjs `--apply`, publish.mjs `--preview` and `--publish`), backs up first, and checks the
+  /dev/null` (`SIGN_IN` in `shared/script/token.mjs`). review-rounds' Jira token comes from
+  `JIRA_EMAIL` and `JIRA_API_TOKEN` or `~/.jira/credentials.json`, and is sent only to a
+  `*.atlassian.net` site or Atlassian's API gateway (`checkHosts` in its `lib/jira.mjs`).
+- Read-only unless asked: a write (a DA upload, a preview, a publish, a Jira ticket) needs an explicit
+  flag (upload.mjs `--apply`, publish.mjs `--preview` and `--publish`, tickets.mjs and verify.mjs
+  `--apply`), backs up first, and checks the
   result afterwards. Without the flag the script says what it would do.
 - Stay under the platform's rate limits (aem.live's docs/limits): the admin API allows 10 requests
   a second per project (legacy-redirects uses 8), aem.live and aem.page 200 a second per IP and host
@@ -86,6 +89,8 @@ docs/ARCHITECTURE.md                how it fits together
 - legacy-redirects' build stops and writes nothing when requests failed. Don't add retries for
   failed DA or legacy-site requests (declined 2026-12-01).
 - Requests carry a generic browser user agent (`DESKTOP_UA`), never a person's handle or email.
+  Requests to Jira carry `JIRA_UA` (review-rounds' `lib/jira.mjs`) instead: Jira Cloud's XSRF check
+  refuses a POST sent with a browser's user agent (checked 2026-12-03).
 - Git Bash on Windows rewrites arguments that start with `/` into Windows paths. Scripts that take
   site paths detect it, then undo it or stop and say to set `MSYS_NO_PATHCONV=1` or drop the
   leading slash; a new one should too.

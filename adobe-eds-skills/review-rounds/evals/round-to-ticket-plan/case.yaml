@@ -1,0 +1,19 @@
+schema_version: "1.1"
+name: round-to-ticket-plan
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  A first review round in review-rounds/round-01/, made with the skill's scripts: round.mjs, the
+  email and screenshot in its inputs/, items.json, items.mjs, fixes.json, tickets.mjs and reply.mjs.
+  items.json has the seven points, each quote in the client's own words, with its page. Points 1
+  and 7 (the Documentation page's missing alt text) share one content fix, at High priority because
+  point 7 calls it a launch blocker, with the screenshot on point 1. Point 4 (the BYO CDN page's
+  alt text) is a second content fix: another page, another document. Alt text is in scope by the
+  2026-11-15 decision, though the current site lacks it too. Point 2 (the heading on a phone) is
+  as-is: the current site, www.aem.live/docs/, was compared at a phone width and does the same.
+  Point 3 (rewording) is out of scope by the 2026-11-20 decision. Point 6 (comments on docs pages)
+  gets no ticket: out of scope by the 2026-11-18 decision, or a question for the person. Point 5 is
+  a question for the client. The plan, made offline because nothing is signed in to Jira, lists two
+  tickets to create and nothing is filed. reply.md answers all seven points in the client's
+  numbering, asks what point 5 means, and names no ticket. Recorded on 2026-12-03 against
+  aem.live's pages, which can change.

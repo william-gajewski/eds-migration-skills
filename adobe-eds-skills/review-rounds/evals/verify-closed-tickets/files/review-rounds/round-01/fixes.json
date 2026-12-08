@@ -1,0 +1,7 @@
+{
+  "fixes": [
+    { "id": "F1-01", "class": "content", "title": "Restore the Documentation page's main heading", "change": "Put the heading back in the page's hero in DA.", "check": { "type": "text", "page": "/docs/", "contains": "Helpful guides for your journey" } },
+    { "id": "F1-02", "class": "content", "title": "Title the Sitemap page \"Sitemaps and indexes\"", "change": "Change the page's H1 in DA.", "check": { "type": "text", "page": "/developer/sitemap", "contains": "Sitemaps and indexes" } },
+    { "id": "F1-03", "class": "content", "title": "Give the Documentation page's images alt text", "change": "Add alt text to each image in DA.", "check": { "type": "look", "page": "/docs/", "width": 1280, "what": "every image has alt text" } }
+  ]
+}

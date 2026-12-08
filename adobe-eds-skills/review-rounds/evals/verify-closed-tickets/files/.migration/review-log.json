@@ -1,0 +1,24 @@
+{
+  "items": {
+    "R1-01": { "round": 1, "key": "a1", "class": "content", "fix": "F1-01", "path": "/docs/", "quote": "The Documentation page has no main heading", "ticket": "WEB-11" },
+    "R1-02": { "round": 1, "key": "a2", "class": "content", "fix": "F1-02", "path": "/developer/sitemap", "quote": "Please title the Sitemap page \"Sitemaps and indexes\", as agreed in the workshop", "ticket": "WEB-12" },
+    "R1-03": { "round": 1, "key": "a3", "class": "content", "fix": "F1-03", "path": "/docs/", "quote": "The pictures have no alt text", "ticket": "WEB-13" }
+  },
+  "fixes": {
+    "F1-01": {
+      "ticket": "WEB-11", "round": 1, "rounds": [1], "class": "content", "title": "Restore the Documentation page's main heading", "block": null,
+      "check": { "type": "text", "page": "/docs/", "contains": "Helpful guides for your journey" },
+      "items": ["R1-01"]
+    },
+    "F1-02": {
+      "ticket": "WEB-12", "round": 1, "rounds": [1], "class": "content", "title": "Title the Sitemap page \"Sitemaps and indexes\"", "block": null,
+      "check": { "type": "text", "page": "/developer/sitemap", "contains": "Sitemaps and indexes" },
+      "items": ["R1-02"]
+    },
+    "F1-03": {
+      "ticket": "WEB-13", "round": 1, "rounds": [1], "class": "content", "title": "Give the Documentation page's images alt text", "block": null,
+      "check": { "type": "look", "page": "/docs/", "width": 1280, "what": "every image has alt text" },
+      "items": ["R1-03"]
+    }
+  }
+}
