@@ -82,9 +82,23 @@ export function parseDocument(html) {
 const docOf = (p) => docFile(p).slice(1);
 
 // What's wrong with a link in document `file`, or null when nothing is, or when it doesn't go to a
-// page or file of this site (an anchor, mail, a phone number, an external site).
-// ctx: { org, site, docs, files (Sets of DA paths), sources, renamed, own (legacy-redirects' config) }
+// page or file of this site (an anchor, mail, a phone number, an external site). A link to a page
+// or file that isn't in DA, but whose path has a row in the redirects sheet, is { type: 'redirected' }:
+// the row sends it on. The path is matched exactly, as delivery matches it: a row for /x doesn't
+// catch /x.html, /X or /x/. A legacy URL counts by its path here, which the row catches after cutover.
+// ctx: { org, site, docs, files (Sets of DA paths), sources, renamed, own (legacy-redirects' config),
+// redirects (a Set of the sheet's source paths) }
 export function classifyLink(href, file, ctx) {
+  const found = classifyTarget(href, file, ctx);
+  if (!found) return null;
+  const { matched, ...rest } = found;
+  if (['not-in-da', 'file-missing'].includes(rest.type) && ctx.redirects?.has(matched)) {
+    return { type: 'redirected', value: rest.value, target: matched };
+  }
+  return rest;
+}
+
+function classifyTarget(href, file, ctx) {
   const raw = String(href || '').trim();
   if (!raw || /^(?:#|mailto:|tel:|sms:|javascript:|data:)/i.test(raw)) return null;
   let url;
@@ -112,7 +126,7 @@ export function classifyLink(href, file, ctx) {
     if (!legacy) return null;
     if (!isPageUrl(url.pathname)) return { type: 'legacy-asset', value: raw, why: 'a file linked on the legacy site' };
     if (ctx.docs.has(docOf(legacy.path))) return { type: 'link-relative', value: raw, fix: `${legacy.path}${keep}` };
-    return { type: 'not-in-da', value: raw, target: legacy.path, legacy: true };
+    return { type: 'not-in-da', value: raw, target: legacy.path, legacy: true, matched: legacy.key };
   }
   p = decodePath(p);
   if (!isPageUrl(p)) {
@@ -121,17 +135,17 @@ export function classifyLink(href, file, ctx) {
     // JSON is often an index the site builds when pages are published (query-index.json, or any
     // name the index configuration gives), so it can't be in DA
     if (/\.json$/i.test(f)) return null;
-    return { type: 'file-missing', value: raw, target: p };
+    return { type: 'file-missing', value: raw, target: p, matched: p };
   }
   if (isPagePath(p)) {
     if (ctx.docs.has(docOf(p))) return absolute ? { type: 'link-relative', value: raw, fix: `${p}${keep}` } : null;
     const other = p.endsWith('/') ? p.slice(0, -1) : `${p}/`;
     if (p !== '/' && ctx.docs.has(docOf(other))) return { type: 'link-legacy-style', value: raw, fix: `${other}${keep}` };
-    return { type: 'not-in-da', value: raw, target: p };
+    return { type: 'not-in-da', value: raw, target: p, matched: p };
   }
   const canon = edsPath(p);
   if (canon && ctx.docs.has(docOf(canon))) return { type: 'link-legacy-style', value: raw, fix: `${canon}${keep}` };
-  return { type: 'not-in-da', value: raw, target: canon || p };
+  return { type: 'not-in-da', value: raw, target: canon || p, matched: p };
 }
 
 // What preview will do with an image source, before fetching anything: { verdict: 'breaks', why },

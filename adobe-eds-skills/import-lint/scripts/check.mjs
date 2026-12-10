@@ -31,7 +31,7 @@ import {
   MAX_IMAGES, NOT_BLOCKS, SECTIONS, classifyImage, classifyLink, group, pageOf, parseDocument, reportMarkdown,
 } from './lib/lint.mjs';
 import {
-  DA, codeBlocks, daClient, detectSite, legacyMap, readTree, siteHost,
+  DA, codeBlocks, daClient, detectSite, legacyMap, readTree, redirectSources, siteHost,
 } from './lib/site.mjs';
 
 const RENDER_PDF = fileURLToPath(new URL('./render-pdf.mjs', import.meta.url));
@@ -160,6 +160,28 @@ export async function audit(opts = {}) {
   }
   ctx.docs = new Set([...(local?.docs || []), ...(remote?.docs || [])]);
   ctx.files = new Set([...(local?.files || []), ...(remote?.files || [])]);
+
+  // the redirects sheet (legacy-redirects' "sheet"): with --from, the folder's copy at the same
+  // path if it has one, else DA's. A link whose path has a row isn't a page to decide about.
+  const sheet = legacy.sheet.replace(/^\/+/, '');
+  let sheetNote;
+  ctx.redirects = new Set();
+  if (from && fs.existsSync(path.join(from, sheet))) {
+    ctx.redirects = redirectSources(fs.readFileSync(path.join(from, sheet), 'utf8'));
+    sheetNote = `${sheet} in ${opts.from}`;
+  } else if (remote) {
+    try {
+      const r = await da.get(`${DA}/source/${site.org}/${site.site}/${sheet.split('/').map(encodeURIComponent).join('/')}`);
+      if (r.ok) {
+        ctx.redirects = redirectSources(await r.text());
+        sheetNote = `DA's /${sheet}`;
+      } else if (r.status !== 404) {
+        throw new Error(`Document Authoring couldn't read /${sheet} (HTTP ${r.status})`);
+      }
+    } catch (e) {
+      if (!from) throw e;
+    }
+  }
   const universe = local ? local.docs : remote.docs;
   if (!universe.length) {
     throw new Error(local ? `${from} has no .html documents outside the skipped folders`
@@ -185,6 +207,7 @@ export async function audit(opts = {}) {
 
   const blocks = codeBlocks(cwd, opts.ref || 'origin/main');
   const findings = [];
+  const redirected = [];
   const blocksUsed = new Map();
   const toProbe = new Map(); // url -> { target, uses: [{ page, legacy }] }
   for (const file of checked) {
@@ -193,7 +216,7 @@ export async function audit(opts = {}) {
     const doc = parseDocument(html);
     doc.links.forEach((l) => {
       const f = classifyLink(l.href, file, ctx);
-      if (f) findings.push({ ...f, page: file });
+      if (f) (f.type === 'redirected' ? redirected : findings).push({ ...f, page: file });
     });
     const unique = new Set(doc.images.map((i) => i.src).filter(Boolean));
     if (unique.size > MAX_IMAGES) findings.push({ type: 'image-breaks', page: file, value: `${unique.size} images`, why: `more than the ${MAX_IMAGES} or so preview fetches for a page` });
@@ -232,6 +255,11 @@ export async function audit(opts = {}) {
     `Skipped: ${skip.map((s) => `/${s}`).join(', ')}, and folders that start with ".".`,
     blocks ? `Blocks checked against ${blocks.from}.` : 'Blocks not checked: no blocks/ folder here.',
     legacy.file ? `Legacy origins from ${legacy.file}: ${legacy.sources.map((s) => s.origin).join(', ') || 'none'}${legacy.renamed.size ? `, with ${legacy.renamed.size} renamed URLs` : ''}.` : 'No .migration/redirects.config.json, so links to the legacy site count as external.',
+    sheetNote ? (() => {
+      const paths = new Set(redirected.map((r) => r.target)).size;
+      const s = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+      return `Redirects from ${sheetNote} (${s(ctx.redirects.size, 'row', 'rows')}): ${s(redirected.length, 'link', 'links')} to ${s(paths, 'path that isn\'t', 'paths that aren\'t')} in DA ${paths === 1 ? 'has' : 'have'} a row, so ${redirected.length === 1 ? 'it redirects and isn\'t' : 'they redirect and aren\'t'} listed.`;
+    })() : `No redirects sheet found (/${sheet}), so every link to a page that isn't in DA is listed.`,
     'Not checked here: external links (link-rot-scanner, after publishing), alt text quality (image-seo, the kit\'s axe check), rendered pages (the kit\'s smoke check).',
   );
   // the report's date is the local one (an ISO string is UTC, a day off in the evening)
@@ -258,13 +286,15 @@ export async function audit(opts = {}) {
   const groups = group(findings);
   const count = (type) => {
     const entries = groups.get(type);
-    return `${entries.length}${entries.length ? ` (${new Set(entries.flatMap((e) => e.pages)).size} pages)` : ''}`;
+    const n = new Set(entries.flatMap((e) => e.pages)).size;
+    return `${entries.length}${entries.length ? ` (${n} page${n === 1 ? '' : 's'})` : ''}`;
   };
   log(`Checked ${checked.length} documents (${scope}) in ${Math.round((Date.now() - started) / 1000)} s.`);
   log(SECTIONS.map((s) => `${s.title}: ${count(s.type)}`).join('; '));
+  if (redirected.length) log(`Not listed: ${redirected.length} link${redirected.length === 1 ? '' : 's'} to paths that aren't in DA but have a row in the redirects sheet.`);
   log(`Report: ${out}`);
   if (pdfNote) log(pdfNote);
-  return { checked, findings, reportPath: out, pdfPath: pdf };
+  return { checked, findings, redirected, reportPath: out, pdfPath: pdf };
 }
 
 if (isMain(import.meta.url)) {

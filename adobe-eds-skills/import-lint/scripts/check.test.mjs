@@ -60,7 +60,7 @@ const lists = {
 const page = (body) => `<body><header></header><main>${body}</main><footer></footer></body>`;
 const sources = {
   'index.html': page(`<div><div class="hero"><div><div><picture><img src="https://content.da.live/acme/www/.index/good.png" alt="Good"></picture></div></div></div>
-    <p><a href="/about">fine</a> <a href="https://www.legacy.example/products/widget">full URL</a> <a href="/About">legacy way</a> <a href="/gone">gone</a> <a href="https://www.youtube.com/watch?v=1">external</a> <a href="/media/brochure.pdf">pdf</a></p>
+    <p><a href="/about">fine</a> <a href="https://www.legacy.example/products/widget">full URL</a> <a href="/About">legacy way</a> <a href="/gone">gone</a> <a href="https://www.youtube.com/watch?v=1">external</a> <a href="/media/brochure.pdf">pdf</a> <a href="/redirected">has a row</a> <a href="/redirected.html">no row for this path</a></p>
     <p><img src="https://content.da.live/acme/www/.index/missing.png"><img src="https://img.example/page.png"><img src="https://img.example/slow.png" alt=""><img src="https://img.example/big.svg" alt=""><img src="https://www.legacy.example/img/logo.png" alt="Logo"><img src="/local.png" alt="Local"></p>
     <div class="promo"><div><div>Sale</div></div></div></div>
     <div><div class="metadata"><div><div><p>Image</p></div><div><img src="https://content.da.live/acme/www/.index/good.png"></div></div></div></div>`),
@@ -82,6 +82,9 @@ function site(url, init) {
     const file = src && decodeURIComponent(src[1]);
     if (sources[file]) return { body: sources[file], headers: { 'content-type': 'text/html' } };
     if (file === '.index/good.png') return { body: 'png', headers: { 'content-type': 'image/png' } };
+    if (file === 'redirects.json') {
+      return { body: { total: 1, offset: 0, limit: 1, data: [{ Source: '/redirected', Destination: 'https://www.legacy.example/redirected' }], ':type': 'sheet' }, headers: { 'content-type': 'application/json' } };
+    }
     return { status: 404 };
   }
   assert.equal(init.headers?.Authorization, undefined, `the sign-in went to ${url}`);
@@ -113,7 +116,8 @@ test('a whole-site check: links, images fetched once each, blocks on origin/main
         'products/widget.html https://main--www--acme.aem.page/products/ > /products/',
       ]);
       assert.deepEqual(of('link-legacy-style'), ['index.html /About > /about']);
-      assert.deepEqual(of('not-in-da'), ['index.html /gone']);
+      assert.deepEqual(of('not-in-da'), ['index.html /gone', 'index.html /redirected.html'], 'a row for /redirected doesn\'t catch /redirected.html');
+      assert.deepEqual(r.redirected.map((f) => `${f.page} ${f.value}`), ['index.html /redirected']);
       assert.deepEqual(of('block-no-code'), ['index.html promo'], 'promo is only in the working tree, not on origin/main');
       assert.deepEqual(r.findings.filter((f) => f.type === 'alt-missing').map((f) => [f.page, f.count]), [['index.html', 2]], 'the metadata image needs no alt');
       const fetched = (u) => calls.filter((c) => c.url === u).length;
@@ -123,6 +127,7 @@ test('a whole-site check: links, images fetched once each, blocks on origin/main
       const md = fs.readFileSync(r.reportPath, 'utf8');
       assert.match(md, /Blocks checked against origin\/main \([0-9a-f]{7}\)/);
       assert.match(md, /Skipped: \/drafts\/, \/docs\/library\/, and folders that start with "\."/);
+      assert.match(md, /Redirects from DA's \/redirects\.json \(1 row\): 1 link to 1 path that isn't in DA has a row, so it redirects and isn't listed/);
       assert.match(md, /\(https:\/\/da\.live\/edit#\/acme\/www\/index\)/);
     });
   } finally {
@@ -150,8 +155,9 @@ test('--from reads a local folder and fetches nothing', async () => {
   const { dir } = project();
   const from = path.join(dir, 'import-work');
   fs.mkdirSync(path.join(from, 'products'), { recursive: true });
-  fs.writeFileSync(path.join(from, 'index.html'), page('<div><p><a href="/products/widget">w</a> <a href="/gone">g</a></p><p><img src="./hero.png" alt="Hero"><img src="https://www.legacy.example/img/logo.png" alt="L"><img src="https://img.example/x.png" alt="X"></p></div>'));
+  fs.writeFileSync(path.join(from, 'index.html'), page('<div><p><a href="/products/widget">w</a> <a href="/gone">g</a> <a href="/old-page">o</a></p><p><img src="./hero.png" alt="Hero"><img src="https://www.legacy.example/img/logo.png" alt="L"><img src="https://img.example/x.png" alt="X"></p></div>'));
   fs.writeFileSync(path.join(from, 'products', 'widget.html'), page('<div><p>Widget</p></div>'));
+  fs.writeFileSync(path.join(from, 'redirects.json'), JSON.stringify({ data: [{ source: '/old-page', destination: '/products/widget' }] }));
   try {
     await withFetch(() => { throw new Error('no request expected'); }, async (calls) => {
       const r = await audit({ cwd: dir, token: null, from: 'import-work', out: path.join(dir, 'l.md'), log: quiet, renderPdf: noPdf });
@@ -159,7 +165,10 @@ test('--from reads a local folder and fetches nothing', async () => {
       assert.deepEqual(r.findings.map((f) => `${f.type} ${f.value}`).sort(), [
         'image-breaks ./hero.png', 'legacy-asset https://www.legacy.example/img/logo.png', 'not-in-da /gone',
       ]);
-      assert.match(fs.readFileSync(r.reportPath, 'utf8'), /pages outside it count as not in DA\. Images weren't fetched/);
+      assert.deepEqual(r.redirected.map((f) => f.value), ['/old-page'], 'the folder\'s own redirects sheet, lower-case headers too');
+      const md = fs.readFileSync(r.reportPath, 'utf8');
+      assert.match(md, /pages outside it count as not in DA\. Images weren't fetched/);
+      assert.match(md, /Redirects from redirects\.json in import-work \(1 row\)/);
     });
     // signed in, but this account can't read the site: the folder is still checked
     await withFetch(() => ({ status: 403 }), async (calls) => {

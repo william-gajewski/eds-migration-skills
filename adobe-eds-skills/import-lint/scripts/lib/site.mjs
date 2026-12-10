@@ -6,7 +6,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DESKTOP_UA } from '../../../shared/script/script.mjs';
 import { SIGN_IN } from '../../../shared/script/token.mjs';
-import { readRenamed, renamedIndex, sortSources } from '../../../shared/urls/urls.mjs';
+import {
+  SOURCE_COLUMNS, decodePath, pick, readRenamed, readRows, renamedIndex, sortSources,
+} from '../../../shared/urls/urls.mjs';
 
 export const DA = 'https://admin.da.live';
 const NAME = /^[a-z0-9][a-z0-9._-]*$/i;
@@ -71,8 +73,9 @@ export function siteHost(host, { org, site }) {
   return /\.(?:aem|hlx)\.(?:page|live)$/.test(h) && h.includes(tail) && /^[a-z0-9-]+--/.test(h);
 }
 
-// legacy-redirects' config: the legacy origins (sources), the renamed-URL file, and the origins that
-// are this site already (ownOrigins). Empty when the project has no config.
+// legacy-redirects' config: the legacy origins (sources), the renamed-URL file, the origins that
+// are this site already (ownOrigins), and the redirects sheet's path in DA (sheet, /redirects.json
+// by default). Empty, with the default sheet, when the project has no config.
 export function legacyMap(cwd = process.cwd()) {
   const file = path.join(cwd, '.migration', 'redirects.config.json');
   const conf = readJson(file);
@@ -83,12 +86,27 @@ export function legacyMap(cwd = process.cwd()) {
       return null;
     }
   };
-  if (!conf) return { sources: [], renamed: renamedIndex([]), own: new Set(), file: null };
+  const sheetOf = (c) => `/${String(c?.sheet || '/redirects.json').replace(/^\/+/, '')}`;
+  if (!conf) return { sources: [], renamed: renamedIndex([]), own: new Set(), file: null, sheet: sheetOf(null) };
   const sources = sortSources((Array.isArray(conf.sources) ? conf.sources : []).filter((s) => origin(s?.origin)));
   const renamedFile = typeof conf.renamed === 'string' && path.resolve(cwd, conf.renamed);
   const renamed = renamedIndex(renamedFile && fs.existsSync(renamedFile) ? readRenamed(renamedFile) : []);
   const own = new Set((Array.isArray(conf.ownOrigins) ? conf.ownOrigins : []).map(origin).filter(Boolean));
-  return { sources, renamed, own, file: '.migration/redirects.config.json' };
+  return { sources, renamed, own, file: '.migration/redirects.config.json', sheet: sheetOf(conf) };
+}
+
+// The paths the redirects sheet sends somewhere: its Source column, as delivery matches it (decoded,
+// case, ".html" and a trailing slash kept). The sheet in any form a DA sheet or workbook comes in.
+export function redirectSources(text) {
+  return new Set(readRows(text).map((row) => pick(row, SOURCE_COLUMNS)).filter(Boolean)
+    .map((s) => {
+      const v = String(s).trim();
+      try {
+        return decodePath(/^https?:\/\//i.test(v) ? new URL(v).pathname : v);
+      } catch (e) {
+        return v;
+      }
+    }));
 }
 
 // The folders a site's blocks live in: on the ref (origin/main) when this is a git repository that

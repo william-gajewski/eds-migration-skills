@@ -61,6 +61,18 @@ test('links to pages and files that aren\'t in DA, and links that aren\'t ours',
     .forEach((h) => assert.equal(link(h), null, h));
 });
 
+test('a redirect row covers a missing page only at the exact path delivery would request', () => {
+  const r = { ...ctx, redirects: new Set(['/gone', '/old/Page.html', '/files/a.pdf', '/legacy-only']) };
+  const at = (href, file = 'index.html') => classifyLink(href, file, r);
+  assert.deepEqual(at('/gone'), { type: 'redirected', value: '/gone', target: '/gone' });
+  assert.deepEqual(at('/gone/')?.type, 'not-in-da', 'a row for /gone doesn\'t catch /gone/');
+  assert.equal(at('/gone.html').type, 'not-in-da', 'nor /gone.html');
+  assert.equal(at('/old/Page.html').type, 'redirected', 'written the legacy way, with its own row');
+  assert.equal(at('/files/a.pdf').type, 'redirected');
+  assert.equal(at('https://www.legacy.example/legacy-only').type, 'redirected', 'a legacy URL counts by its path here');
+  assert.equal(at('/products/Widget').type, 'link-legacy-style', 'a page that exists is still a link to fix');
+});
+
 test('images: what preview can\'t fetch, what\'s on the legacy site, and what to try', () => {
   const img = (src) => classifyImage(src, ctx);
   assert.equal(img('').verdict, 'breaks');

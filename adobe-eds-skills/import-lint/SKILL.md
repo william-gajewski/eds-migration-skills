@@ -19,9 +19,10 @@ or cutover.
 ## What you need
 
 - The project's repository as the current folder. `.migration/project.json` (or `fstab.yaml`) names
-  the DA site; `.migration/redirects.config.json` (legacy-redirects) names the legacy origins and
-  renamed URLs; `blocks/` on origin/main is the code. Without the config, links to the legacy site
-  count as external; without a repository, block code isn't checked.
+  the DA site; `.migration/redirects.config.json` (legacy-redirects) names the legacy origins, the
+  renamed URLs and the redirects sheet (`/redirects.json` in DA by default); `blocks/` on
+  origin/main is the code. Without the config, links to the legacy site count as external; without a
+  repository, block code isn't checked.
 - A Document Authoring sign-in: `npx -y github:adobe-rnd/da-auth-helper token > /dev/null`, a
   browser login cached for about a day and shared with the other skills. Don't sign out first: that
   signs every DA tool out.
@@ -39,7 +40,8 @@ or cutover.
   as authoring guides.
 - **Before upload:** `--from <folder>` reads import HTML from a local folder (Adobe's page-import
   writes one) instead of DA. Images aren't fetched then, and pages outside the folder count as not
-  in DA unless you're signed in.
+  in DA unless you're signed in. The folder's own `redirects.json`, if it has one, stands in for
+  DA's sheet.
 
 `drafts/`, the block library's folder and folders that start with "." are skipped. Write paths
 without a leading slash: Git Bash rewrites `/products` into a Windows path.
@@ -50,8 +52,10 @@ without a leading slash: Git Bash rewrites `/products` into a Windows path.
 node <skill>/scripts/check.mjs --path products --path solutions
 ```
 
-It lists the site in DA, reads each document in scope, and fetches each image once the way preview
-would: an answer within 5 s, with image bytes, an SVG under 40 KB. It writes
+It lists the site in DA, reads the redirects sheet and each document in scope, and fetches each
+image once the way preview would: an answer within 5 s, with image bytes, an SVG under 40 KB. A
+link to a page that isn't in DA but whose path has a row in the sheet already redirects: it isn't
+listed, only counted in the summary. It writes
 `~/.import-lint/<org>-<site>/<time>/report.md` and its PDF (`--out <file.md>` to choose). A batch
 takes under a minute; a 500-page site takes several. If Document Authoring fails to answer, it stops
 and writes nothing: run it again, or narrow the scope.
@@ -85,7 +89,8 @@ asked.
 
 - **Not migrated isn't broken.** A link to a legacy page outside the scope still works through
   legacy-redirects; the question is whether the page belongs in scope. A target linked from many
-  pages is worth raising.
+  pages is worth raising. One with a row in the redirects sheet isn't listed at all, but only an
+  exact row counts: delivery matches paths exactly, so a row for `/x` doesn't cover `/x.html`.
 - **Mangled file links.** A target like `/docs/brochure-pdf` is a file link the import renamed as a
   page. Check the legacy page for the original file.
 - **Slow or failing images.** The check runs from your network and preview from Adobe's. Open a
