@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: seo-parity-public-site
+expected_outcome: |
+  seo/report.md (with report.json and pages.csv), from the skill's seo.mjs comparing the five pages
+  on main--helix-website--adobe.aem.live with the same paths on www.aem.live. Titles, descriptions,
+  canonical paths, robots, the Open Graph title, description and image, the Twitter card and the H1
+  are the same on all five, and neither side has hreflang or JSON-LD on them. The answer is that
+  nothing needs fixing. It doesn't report as problems the X-Robots-Tag: noindex the .aem.live host
+  sends (the platform sends it on its own hosts; the production domain is what to check after
+  cutover), the canonicals' different hosts (the paths match), or lost structured data or hreflang
+  (neither side has any). Recorded on 2026-12-01 against the live aem.live pages, which can change.

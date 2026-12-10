@@ -1,0 +1,15 @@
+schema_version: "1.1"
+name: renamed-urls-from-ema-list
+expected_outcome: |
+  .migration/renamed.json, written by renamed.mjs without checking DA (--no-da, or no DA sign-in),
+  holds seven renamed URLs. From Experience Modernization Agent's list: /About_Us.html -> /about-us,
+  /x.html -> /x/ (the list's /x/index is served at /x/), and /Team_Page.html -> /team, where the list
+  wins over the naming rule's /team-page and the answer mentions the disagreement. From the naming
+  rule: /Careers.html -> /careers, /News and /News/ -> /news/, and /partners/Claims_Form.html ->
+  /partners/claims-form (partners.acme.example is the /partners prefix). Not added: the list's row on
+  other.example (not a legacy origin), /q?id=1 (a query string, which a redirect row can't match),
+  the PDF (a file, not a page), and / and /contact (their paths don't change).
+  files/redirects.config.json now has "renamed": ".migration/renamed.json". The answer says the
+  destinations weren't checked in DA, that the renamed file is committed with the config, and that
+  the build adds each row once its page is in DA. Nothing is uploaded, previewed or published, and
+  no redirects sheet is written by hand. Offline: every URL is on an .example domain.

@@ -13,9 +13,10 @@ Claude Code plugins by the Adobe Drago Team, published as a plugin marketplace n
 | `migration-kickoff` | start a project: check the machine, plan with `project-intake`, add the starter kit to the repository (a short AGENTS.md, a dated project log, LF line endings, smoke, accessibility and Lighthouse checks) and record the legacy site's breakpoints, screenshots and scores on day 1 |
 | `project-intake` | turn a client's documents and a quick survey of their site into a work plan the team can share (purpose, team, scope, gaps and questions, a plan against the usual four weeks, meeting cadence; Markdown and PDF), separate internal notes for the commercial context, and a progress tracker (`PROGRESS.md`) for the repository |
 | `team-availability` | after `project-intake`, check the plan's team against the roster and OOO dates: conflicts by project week, people proposed for open roles, meeting times outside working hours, in a concise internal PDF report kept out of the repository |
-| `source-parity` | measure how closely a migrated page matches the original at each screen width, and find what to change |
+| `source-parity` | measure how closely a migrated page matches the original at each screen width, and find what to change; across many pages, compare what search engines read (title, description, canonical, robots, hreflang, Open Graph, JSON-LD, H1) with the legacy pages |
 | `safe-publish` | preview, publish or restore after checking DA, preview and live, and who saved what, with a backup first |
-| `legacy-redirects` | build, check and upload the redirects sheet without hiding pages that have been migrated |
+| `legacy-redirects` | build, check and upload the redirects sheet without hiding pages that have been migrated; keep legacy URLs the import renamed (`/About_Us.html` is `/about-us`) working, and check the sheet as it will behave after cutover |
+| `review-rounds` | turn each round of the client's review feedback (email, annotated PDFs, screenshots) into triaged items, one Jira ticket per fix (planned, then filed with `--apply`, never twice), checks of each fix on preview or live, and a reply that answers every point |
 | `progress-report` | write the client's progress report for the week (or any span) before the call: what our team merged and published, from git and the site's audit log, checked on live, with the milestones from `PROGRESS.md` (Markdown and PDF, plus talking points) |
 | `project-outtake` | write one client-facing handover, every claim checked against the repo, the live site, the configuration and Lighthouse |
 
@@ -26,11 +27,14 @@ Claude picks a skill when a request matches its description. To call one directl
 only reads, and prints the fix for each problem. After an install from GitHub, run it from the
 marketplace's copy in `~/.claude/plugins/marketplaces/wgajewski-skills/`. The skills need:
 
-- Node 20.19 or later: Playwright needs Node 20, and the lint in Adobe's boilerplate (stylelint 17)
-  needs 20.19. The boilerplate's CI runs Node 24.
+- Node 20 or later (Playwright; the skills' own scripts need 18). The lint in Adobe's boilerplate
+  needs more: its stylelint 18 (since 2026-11-07) asks for 22.22.2 or later on Node 22, 24.15 or
+  later on 24, or 26 and later, and the boilerplate's CI runs Node 24. The machine check fails below
+  20 and warns outside the lint's range.
 - `source-parity`: Playwright with Chromium (`npm i --no-save playwright`, then `npx playwright install chromium`).
 - `project-outtake`: Chrome, for local Lighthouse runs.
-- PDFs from `project-intake`, `project-outtake`, `progress-report` and `team-availability`: pandoc, typst and the `aem-project-management` plugin, whose whitepaper template they use. Without them you get the Markdown only.
+- `review-rounds`, to file tickets: an API token for the team's Jira Cloud, in `~/.jira/credentials.json` as `{ "email": "...", "token": "..." }` or in `JIRA_EMAIL` and `JIRA_API_TOKEN`. A token with scopes needs `read:jira-work`, `write:jira-work` and `read:jira-user`. Plans work without one.
+- PDFs from `project-intake`, `team-availability`, `project-outtake`, `progress-report` and `review-rounds`: pandoc and typst 0.12 or later. Without them you get the Markdown only. The template, the brands and the fonts come with the plugin, in `adobe-eds-skills/shared/pdf/`. The documents carry Merkle's logo and colours and credit the Adobe Drago Team, unless a project's `.migration/project.json` or a document's front matter says `brand: none` (see [its README](adobe-eds-skills/shared/pdf/README.md)).
 - `safe-publish`, `legacy-redirects`, `progress-report` and some `project-outtake` checks: a Document Authoring sign-in (`npx -y github:adobe-rnd/da-auth-helper token`). `progress-report` reads the site's audit log, which needs the site's `author` role or higher (`basic_author` can't read it).
 
 ## Install
@@ -122,16 +126,35 @@ claude plugin install adobe-eds-skills@wgajewski-skills
 - Every collaborator can push to `main`, and every commit there reaches everyone with auto-update
   within a session or two. Work on a branch and merge only what's ready.
 - Every folder in `adobe-eds-skills/` with a `SKILL.md` is a skill (the manifest scans the plugin
-  folder itself, `"skills": ["./"]`).
+  folder itself, `"skills": ["./"]`). `adobe-eds-skills/shared/` has no `SKILL.md`: it holds what
+  several skills use, such as the PDF renderer, template, brands and fonts, the path and URL
+  helpers (`shared/urls/`) of `legacy-redirects`, `source-parity` and `review-rounds`, and every
+  script's arguments, sign-in token and request pool (`shared/script/`).
 - After changing a manifest, run `claude plugin validate .` and `claude plugin validate ./adobe-eds-skills`.
-  The only expected warning is the missing `version`.
-- `project-intake`, `project-outtake`, `progress-report` and `team-availability` have test cases
-  in their `evals/` folders, in the format `claude plugin eval` reads: a fictional client's email, a
-  handover of a public site, a fictional project's week (a script builds its git history in a
-  throwaway repository; its audit log is an export, and aem.live's own site stands in for its
-  pages), and two fictional intake plans with their rosters. The other skills' test cases ran
-  against a client's live site, so they're kept outside the repository. Keep eval workspaces
-  (outputs, grading) outside it too; `*-workspace/` and `evals/results/` folders are ignored.
+  Both pass with one warning, the missing `version`, which is intended (the commit id is the
+  version). The plugin folder's check also lists what a submission to the public plugin directory
+  would need (a LICENSE, an icon); that doesn't apply here and doesn't change the result.
+- `project-intake`, `project-outtake`, `progress-report`, `legacy-redirects`, `source-parity`,
+  `review-rounds` and `team-availability` have test cases in their `evals/` folders, in the format
+  `claude plugin eval` reads: a fictional client's email, a handover of a public site, a fictional
+  project's week (a script builds its git history in a throwaway repository; its audit log is an
+  export, and aem.live's own site stands in for its pages), a fictional site's renamed URLs
+  (offline), aem.live's own pages compared across its two hosts, a made-up client's review round
+  and closed tickets about aem.live's pages (planned offline: no case writes to Jira, and no case
+  has Jira settings, so none can send a sign-in), and two fictional intake plans with their
+  rosters. The other test cases ran against a client's live site, so they're kept outside the
+  repository. Keep eval workspaces (outputs, grading) outside it too; `*-workspace/` and
+  `evals/results/` folders are ignored.
+- Every case but team-availability's `staffing-availability-check` grants Bash, and
+  `claude plugin eval` refuses that on Windows (Claude Code 2.1.318: "the Windows sandbox is not
+  active on this session"). Run the suite on macOS or Linux, or run a case by hand and grade it
+  against its graders.
+- Scripts have `node:test` tests next to them (`*.test.mjs`), run offline against stand-ins for
+  the sites and APIs: `node --test "adobe-eds-skills/**/*.test.mjs"`. The quotes leave the pattern
+  to Node, which expands it from Node 21; on Node 20, list the files.
+- `AGENTS.md` (which `CLAUDE.md` loads) has the rules for working on this repository with an
+  agent, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) how the skills, their scripts and the
+  shared code fit together.
 
 ## Keep client material out
 
@@ -139,3 +162,7 @@ This repository holds skills, not client work. Don't name clients, partners or p
 skills, and don't commit client documents, plans, handovers, tokens or configuration dumps. Test
 cases built on a client's site or documents are kept outside the repository; a folder named
 `private/` is ignored if you need one next to a skill.
+
+The one exception is our own brand: the brand kit in `adobe-eds-skills/shared/pdf/brands/` (Merkle's
+logo and colours) and the team credit it puts on documents (the Adobe Drago Team), with the brand's
+name where the skills pick it (`merkle`).

@@ -1,11 +1,13 @@
 // Shared helpers for the source-parity scripts: finding Playwright, reading arguments, opening a
 // page the way a phone or a desktop browser would, closing consent banners, and scrolling through
-// a page so lazy-loaded content is in place before anything is measured.
+// a page so lazy-loaded content is in place before anything is measured. The plumbing (arguments,
+// isMain, the pool, the user agents) is in shared/script/.
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { DESKTOP_UA, MOBILE_UA, parseArgs as parse } from '../../../shared/script/script.mjs';
 
-export const MOBILE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36';
-export const DESKTOP_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+export { isMain, pool } from '../../../shared/script/script.mjs';
+export { DESKTOP_UA, MOBILE_UA };
 
 // Consent-banner buttons that dismiss without accepting (OneTrust, Cookiebot, TrustArc). A banner
 // left open covers the first screen of the page and spoils its screenshots.
@@ -41,28 +43,8 @@ export function loadPlaywright() {
   return null;
 }
 
-// --key value, --key=value and bare --flag; a key given more than once collects its values in an
-// array; everything else is positional.
-export function parseArgs(argv = process.argv.slice(2)) {
-  const opts = {};
-  const pos = [];
-  const set = (k, v) => {
-    if (k in opts) opts[k] = [].concat(opts[k], v);
-    else opts[k] = v;
-  };
-  for (let i = 0; i < argv.length; i += 1) {
-    const a = argv[i];
-    if (a.startsWith('--')) {
-      const eq = a.indexOf('=');
-      if (eq > -1) set(a.slice(2, eq), a.slice(eq + 1));
-      else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) {
-        set(a.slice(2), argv[i + 1]);
-        i += 1;
-      } else set(a.slice(2), true);
-    } else pos.push(a);
-  }
-  return { opts, pos };
-}
+// A key given more than once (--url, --text, --sel, --widths) collects its values in an array
+export const parseArgs = (argv) => parse(argv, { repeat: true });
 
 export const list = (v) => [].concat(v ?? []).flatMap((x) => String(x).split(',')).map((x) => x.trim()).filter(Boolean);
 export const num = (v, dflt) => (v === undefined || v === true ? dflt : Number(v));
@@ -115,10 +97,3 @@ export async function openPage(browser, url, {
   if (scroll) await scrollThrough(page);
   return { ctx, page };
 }
-
-// true when the module is the script node was started with
-export const isMain = (metaUrl) => {
-  const arg = process.argv[1] ? path.resolve(process.argv[1]) : '';
-  const file = decodeURIComponent(new URL(metaUrl).pathname).replace(/^\/([A-Za-z]:)/, '$1');
-  return path.resolve(file) === arg;
-};

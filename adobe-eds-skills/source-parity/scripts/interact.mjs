@@ -2,7 +2,7 @@
 // an accordion expanded. Run it on both sites with their own selectors and compare the shots.
 //
 // usage: node interact.mjs --url <url> --width <px> --steps "<step>;<step>;..." [--out <dir>]
-//          [--name ours] [--height 844] [--mobile-below 992]
+//          [--name ours] [--height 844] [--mobile-below 992] [--consent <selector,...>]
 //   steps: click:<selector>  key:<Key>  wait:<ms>  scroll:<y>  shot:<label>  fullshot:<label>
 //   e.g. --steps "shot:closed;click:header .nav-hamburger;wait:500;shot:menu"
 // writes <out>/ix-<name>-<width>-<label>.png and prints the focused element after each step

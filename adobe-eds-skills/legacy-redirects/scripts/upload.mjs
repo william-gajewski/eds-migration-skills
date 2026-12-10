@@ -1,7 +1,7 @@
 // Put a reviewed redirects sheet (build.mjs's output) in DA and preview it. Never publishes.
 //
 // usage: node upload.mjs <out>/redirects.json [--config .migration/redirects.config.json]
-//          [--apply] [--replace-da] [--org o --site s --ref main]
+//          [--apply] [--allow-drops] [--replace-da] [--org o --site s --ref main]
 //   without --apply: a dry run; says what the upload would change, writes nothing
 //   exit code 2 when it refuses (see the two overrides below), 1 on an error
 //   --apply: back up DA's and live's sheets, upload the file to DA, preview it, and check that
@@ -13,11 +13,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  UA, adminFetch, detectSite, isMain, loadConf, loadToken, parseArgs, run, siteFetch, sleep, stamp,
+  UA, adminFetch, detectSite, isMain, loadConf, loadToken, parseArgs, rowsOf, run, siteFetch, sleep, stamp,
 } from './lib/site.mjs';
 
-// a sheet's rows, whether DA holds it as one sheet or as a workbook with one tab
-const rowsOf = (j) => (Array.isArray(j?.data) ? j.data : (j?.data?.data || []));
 const key = (r) => `${r.Source} -> ${r.Destination}`;
 
 function diff(from, to) {
@@ -33,7 +31,7 @@ function diff(from, to) {
 export async function upload(file, opts = {}, log = console.log) {
   if (!file || !fs.existsSync(file)) throw new Error('usage: node upload.mjs <path to the built redirects.json> [--apply]');
   let conf = { sheet: '/redirects.json' };
-  try { conf = loadConf(opts); } catch (e) { if (opts.config) throw e; }
+  try { conf = loadConf(opts); } catch (e) { if (opts.config || e.code !== 'NO_CONFIG') throw e; }
   const site = detectSite(opts, conf);
   const auth = { Authorization: `Bearer ${loadToken()}` };
   const rows = rowsOf(JSON.parse(fs.readFileSync(file, 'utf8')));

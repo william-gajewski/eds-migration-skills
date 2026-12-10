@@ -1,24 +1,17 @@
-// Shared helpers for legacy-redirects: the site and its redirects config, the IMS token (never
-// printed), a fetch pool, and path handling.
+// Shared helpers for legacy-redirects: the site and its redirects config, rate-limited fetches and
+// path handling, plus the plumbing in shared/script/ (arguments, the sign-in token, a pool).
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
+import { DESKTOP_UA, parseArgs as parse } from '../../../shared/script/script.mjs';
+import { readRenamed } from '../../../shared/urls/urls.mjs';
 
-export const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' };
+export { isMain, pool, run } from '../../../shared/script/script.mjs';
+export { loadToken } from '../../../shared/script/token.mjs';
 
-export function parseArgs(argv = process.argv.slice(2)) {
-  const opts = {};
-  const pos = [];
-  for (let i = 0; i < argv.length; i += 1) {
-    const a = argv[i];
-    if (a.startsWith('--')) {
-      const eq = a.indexOf('=');
-      if (eq > -1) opts[a.slice(2, eq)] = a.slice(eq + 1);
-      else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) { opts[a.slice(2)] = argv[i + 1]; i += 1; } else opts[a.slice(2)] = true;
-    } else pos.push(a);
-  }
-  return { opts, pos };
-}
+export const UA = { 'User-Agent': DESKTOP_UA };
+
+// A key given more than once (--prefix, --list, --urls) collects its values in an array
+export const parseArgs = (argv) => parse(argv, { repeat: true });
 
 // org/site/ref from --org/--site/--ref, the config file, EDS_ORG/EDS_SITE, .migration/project.json
 // or fstab.yaml
@@ -47,7 +40,11 @@ export function detectSite(opts = {}, conf = {}) {
 // The project's redirects config: --config, else .migration/redirects.config.json
 export function loadConf(opts = {}) {
   const file = opts.config || path.join(process.cwd(), '.migration', 'redirects.config.json');
-  if (!fs.existsSync(file)) throw new Error(`No redirects config at ${file}. Create one with init.mjs --source <legacy origin>, or pass --config <file>.`);
+  if (!fs.existsSync(file)) {
+    const e = new Error(`No redirects config at ${file}. Create one with init.mjs --source <legacy origin>, or pass --config <file>.`);
+    e.code = 'NO_CONFIG';
+    throw e;
+  }
   const conf = JSON.parse(fs.readFileSync(file, 'utf8'));
   if (!Array.isArray(conf.sources) || !conf.sources.length) throw new Error(`${file}: "sources" needs at least one { "prefix": "", "origin": "https://..." }`);
   conf.sources = [...conf.sources].sort((a, b) => (b.prefix || '').length - (a.prefix || '').length);
@@ -61,25 +58,26 @@ export function loadConf(opts = {}) {
   conf.force = Object.fromEntries(force.map(([k, v]) => [k, typeof v === 'string' ? v : v.to]));
   conf.ignore = (conf.ignore || ['^/(modals|fragments)/']).map((r) => new RegExp(r));
   conf.sheet = conf.sheet || '/redirects.json';
+  // legacy URLs whose path changed in the import (/About_Us.html is /about-us here): a file that
+  // renamed.mjs writes, its path relative to the project root
+  if (conf.renamed !== undefined && typeof conf.renamed !== 'string') throw new Error(`${file}: "renamed" is the path of the renamed-URL file, e.g. ".migration/renamed.json"`);
+  const renamedFile = conf.renamed && path.resolve(process.cwd(), conf.renamed);
+  if (renamedFile && !fs.existsSync(renamedFile)) throw new Error(`${file}: "renamed" names ${renamedFile}, which doesn't exist. Run renamed.mjs from the project root, or fix the path.`);
+  conf.renamedRows = renamedFile ? readRenamed(renamedFile) : [];
+  // origins that serve this site once it goes live, when one of them is a legacy origin now (the
+  // production domain): rows that point there loop or 404 after the cutover
+  const cut = conf.cutoverOrigins ?? [];
+  if (!Array.isArray(cut) || cut.some((o) => !/^https?:\/\/[^/;\\]+/.test(String(o)))) throw new Error(`${file}: "cutoverOrigins" needs origins, e.g. ["https://www.acme.example"]`);
+  conf.cutoverOrigins = cut.map((o) => new URL(o).origin);
   conf.file = file;
   return conf;
 }
 
-export function loadToken({ optional = false } = {}) {
-  if (process.env.DA_TOKEN) return process.env.DA_TOKEN;
-  const files = [process.env.DA_TOKEN_FILE, path.join(os.homedir(), '.aem', 'da-token.json'), path.join(process.cwd(), '.hlx', '.da-token.json')].filter(Boolean);
-  let expired = false;
-  for (const f of files) {
-    if (!fs.existsSync(f)) continue;
-    const t = JSON.parse(fs.readFileSync(f, 'utf8'));
-    const token = t.access_token || t.token;
-    if (!token) continue;
-    if (t.expires_at && t.expires_at < Date.now() + 120000) { expired = true; continue; }
-    return token;
-  }
-  if (optional) return null;
-  throw new Error(`${expired ? 'The cached DA token has expired' : 'No DA token found'}. Sign in: npx github:adobe-rnd/da-auth-helper token > /dev/null (the output is the token: keep it out of the terminal).`);
-}
+// A sheet's rows, whether DA holds it as one sheet or as a workbook with one tab
+export const rowsOf = (j) => {
+  const rows = Array.isArray(j?.data) ? j.data : j?.data?.data;
+  return Array.isArray(rows) ? rows : [];
+};
 
 export const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
@@ -105,39 +103,13 @@ function limiter(rate, tries = 5) {
 export const adminFetch = limiter(8);
 export const siteFetch = limiter(100); // half the delivery limit: other tools may be running too
 
-export async function pool(items, size, fn) {
-  const out = [];
-  let next = 0;
-  await Promise.all(Array.from({ length: size }, async () => {
-    while (next < items.length) {
-      const i = next;
-      next += 1;
-      out[i] = await fn(items[i], i);
-    }
-  }));
-  return out;
-}
-
-// A link's path as a sheet row writes it: decoded, no .html, no trailing slash ("/" stays)
+// A path from the config or the query index, tidied: decoded, no .html, no trailing slash ("/"
+// stays). Links and rows aren't tidied: delivery matches them exactly, so /x.html and /x/ are
+// other paths than /x (decodePath in shared/urls keeps them as written).
 export const normPath = (p) => {
   let x = p;
   try { x = decodeURI(p); } catch (e) { /* keep as is */ }
   return x.replace(/\.html$/, '').replace(/\/+$/, '') || '/';
-};
-
-export async function run(main) {
-  try {
-    await main();
-  } catch (e) {
-    console.error(`error: ${e.message}`);
-    process.exit(1);
-  }
-}
-
-export const isMain = (metaUrl) => {
-  const arg = process.argv[1] ? path.resolve(process.argv[1]) : '';
-  const file = decodeURIComponent(new URL(metaUrl).pathname).replace(/^\/([A-Za-z]:)/, '$1');
-  return path.resolve(file) === arg;
 };
 
 export const stamp = () => new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);

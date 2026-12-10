@@ -1,0 +1,143 @@
+# How the skills fit together
+
+For anyone changing the skills: what each skill reads and writes, the code they share, the services
+they call and where their output goes. The rules for changing them are in
+[AGENTS.md](../AGENTS.md); installing and updating are in [README.md](../README.md).
+
+## The plugin
+
+Claude Code loads the plugin `adobe-eds-skills` from the marketplace in `.claude-plugin/`. Its
+`plugin.json` declares `"skills": ["./"]`, so every folder of `adobe-eds-skills/` with a `SKILL.md`
+is a skill, and `shared/` (which has none) is not. A skill's frontmatter `description` is what
+Claude matches a request against. Its body is the workflow Claude follows; that workflow runs the
+skill's scripts by absolute path, from the root of the project being migrated.
+
+A skill folder:
+
+| Path | Holds |
+|:--|:--|
+| `SKILL.md` | the frontmatter (`name`, `description`) and the workflow, in steps |
+| `references/` | detail the workflow points to: templates for documents, methods, config formats |
+| `scripts/` | Node ES modules with no packages; `scripts/lib/` for the skill's own helpers |
+| `evals/<case>/` | test cases in `claude plugin eval`'s format: `case.yaml`, `prompt.md`, `graders/`, `files/` |
+| `templates/` | `migration-kickoff` only: the starter kit it copies into a project's repository |
+
+## A project's life, and what passes between the skills
+
+Apart from migration-kickoff, which runs project-intake and other skills' scripts on day 1, the
+skills don't call each other. They hand work on through files in the project's repository (and a
+few outside it), so each one can also run alone.
+
+| Skill | Reads | Writes |
+|:--|:--|:--|
+| `migration-kickoff` | the client's documents, the legacy site, the machine | runs `project-intake`; the kit (below), `.migration/redirects.config.json` through legacy-redirects' `init.mjs`, and `parity/baseline/` (the legacy site's breakpoints, screenshots and Lighthouse scores) through source-parity's scripts and the kit's checks |
+| `project-intake` | the client's documents; the client's site (`survey.mjs`) | in `intake/<client>/` or a folder the person names: the work plan (Markdown and PDF), internal notes, `PROGRESS.md`, the survey |
+| `source-parity` | our page and the legacy page; for SEO, `.migration/redirects.config.json` and the renamed-URL file | reports in `parity/<page>/` and `parity/seo/` |
+| `safe-publish` | DA, preview and live for one document; the project's site | backups and the reviewed preview's record in `~/.safe-publish/<org>-<site>/`; DA, preview and live, with `--preview`/`--publish` |
+| `legacy-redirects` | `.migration/redirects.config.json`, `.migration/renamed.json`, the query index, pages, fragments, sheets, DA, the legacy site | the config and the renamed file in `.migration/`; builds, reports and backups in `~/.legacy-redirects/<org>-<site>/`; the redirects sheet in DA and preview, with `--apply` |
+| `review-rounds` | the client's feedback (an email, annotated PDFs, screenshots) in `review-rounds/round-NN/inputs/`, `PROJECT-LOG.md` (decisions), `.migration/project.json`, `.migration/jira.json`, `.migration/redirects.config.json` (legacy URLs), pages on preview and live, the live query index (pages using a block), Jira | per round in `review-rounds/round-NN/`: `items.json` and `fixes.json` (annotated), `items.md`, `plan.md`/`plan.json`, `reply.md` and its PDF, `summary.json`; `review-rounds/verify-<date>.md`; `.migration/jira.json` (setup); with `--apply`, the tickets, comments and reopenings in Jira and the record in `.migration/review-log.json` |
+| `progress-report` | git, the audit log, `PROGRESS.md`, `PROJECT-LOG.md`, `AGENTS.md` (day 1), `.migration/team.json`, earlier reports | `status-reports/<end date>.md` and its PDF; `PROGRESS.md` brought up to date; `activity.md` and `activity.json` in the system temp folder |
+| `project-outtake` | the repository, `PROJECT-LOG.md`, live, the site's configuration, Lighthouse, the client's questions | the handover in `project-guides/`, with `facts.mjs`'s `facts.json` and `facts.md` in `project-guides/handover-facts/` |
+
+The files in the project that several skills share:
+
+| File | Written by | Read by |
+|:--|:--|:--|
+| `AGENTS.md` (the project section) | migration-kickoff (`apply-starter.mjs`) | every agent session on the project; progress-report (day 1) |
+| `PROJECT-LOG.md` | migration-kickoff, then the team | progress-report (decisions and findings), project-outtake and review-rounds ("Decided" lines) |
+| `PROGRESS.md` | project-intake, copied in by `apply-starter.mjs --progress` | progress-report, which keeps it up to date |
+| `.migration/project.json` | migration-kickoff: `type`, `brand`, and `sites.<site>` with `previewOrg` and `previewSite` | the scripts that find the site (safe-publish, legacy-redirects, progress-report, project-outtake, the kit's checks); the PDF renderer (`brand`) |
+| `.migration/team.json` | migration-kickoff (`--team`): `{ "team": ["@ours.example"] }` | progress-report, to tell our work from the client's and other teams' |
+| `.migration/redirects.config.json` | legacy-redirects `init.mjs` | legacy-redirects; source-parity `seo.mjs` (legacy URL for each of our paths) |
+| `.migration/renamed.json` | legacy-redirects `renamed.mjs`: `{ "rows": [{ source, destination, legacy, from }] }` | legacy-redirects `build.mjs`; source-parity `seo.mjs`; review-rounds (a legacy URL in a comment) |
+| `.migration/jira.json` | review-rounds `setup.mjs`: the Jira site, the API base the token works with, the project, the namespace in its fix labels (so repositories sharing a Jira project don't find each other's tickets), issue types, labels, parent, fields; no secrets | review-rounds |
+| `.migration/review-log.json` | review-rounds `tickets.mjs --apply` and `verify.mjs --apply`: every round's items, and each fix's ticket and check | review-rounds |
+| `.hlxignore` | migration-kickoff | Edge Delivery Services, which serves every committed file it doesn't list: it keeps `test/`, `*.md`, `project-guides/` and `status-reports/` off the site, and review-rounds adds `review-rounds/` |
+
+The starter kit (`migration-kickoff/templates/`, applied by `apply-starter.mjs`, which only adds
+what's missing): the project section of `AGENTS.md`, `CLAUDE.md` (`see @AGENTS.md`),
+`PROJECT-LOG.md`, `.gitattributes`, `.editorconfig`, `.vscode/settings.json`, ignore rules,
+`.migration/project.json` and `team.json`, and `test/checks/` (smoke, axe and Lighthouse checks
+with their npm scripts). The checks are copied into the client's repository, so they import
+nothing from the plugin.
+
+## Shared code
+
+| Module | For | Used by |
+|:--|:--|:--|
+| `shared/script/script.mjs` | `parseArgs`, `isMain`, `pool`, `run`, `DESKTOP_UA`, `MOBILE_UA` | every skill's scripts, some through their `scripts/lib/` |
+| `shared/script/token.mjs` | `loadToken`, `SIGN_IN`, `EXPIRY_MARGIN` | legacy-redirects, safe-publish, progress-report, project-outtake, check-machine |
+| `shared/urls/urls.mjs` | the path the import gives a legacy URL, page paths, URL lists and tables in any format, our path for a legacy URL and back | legacy-redirects (`build`, `renamed`), source-parity (`seo`), review-rounds (our path for a page a comment names) |
+| `shared/pdf/render.mjs` | Markdown to PDF through pandoc and typst, with the brand kit; escapes list markers pandoc's typst writer leaves bare (`escapeMarkers`) | the `render-pdf.mjs` of project-intake, progress-report, project-outtake and review-rounds (each calls `cli()`); apply-starter and check-machine (brands) |
+
+Each skill's `scripts/lib/` adds what only it needs: `legacy-redirects/scripts/lib/site.mjs` (the
+redirects config, rate-limited fetches, the site), `safe-publish/scripts/lib/eds.mjs` (the DA and
+admin APIs, content summaries), `source-parity/scripts/lib/common.mjs` (Playwright, opening a page
+as a phone or a desktop) and `head.mjs` (what search engines read),
+`review-rounds/scripts/lib/jira.mjs` (the Jira sign-in, the settings, a REST client and Atlassian
+Document Format) and `rounds.mjs` (rounds, items, the record, a page's blocks and the pages that
+use a block), and `migration-kickoff/scripts/lib/node-version.mjs` (the Node versions the tools
+need). `review-rounds/scripts/lib/testing.mjs` holds its tests' stand-ins.
+
+The sign-in token: `loadToken` takes `DA_TOKEN`, then the file `DA_TOKEN_FILE` names, then
+`~/.aem/da-token.json` (da-auth-helper), then `.hlx/.da-token.json` (aem content). progress-report
+and project-outtake also accept `~/.aem/ims-token.json`, the admin API login of
+aem-project-management's auth, which they retry as an `x-auth-token` header on admin.hlx.page. A
+token that expires within two minutes is passed over. No script prints one.
+
+## The services they call
+
+| Service | What for | Who |
+|:--|:--|:--|
+| `admin.da.live` (`source`, `versionlist`, `versionsource`, `config`) | DA documents and sheets: read, back up, upload, history; the DA config | safe-publish, legacy-redirects, project-outtake |
+| `admin.hlx.page` (`status`, `preview`, `live`, `index`, `log`, `config`) | what preview and live serve, previewing and publishing, re-indexing, the audit log, the site's configuration | safe-publish, legacy-redirects, progress-report, project-outtake |
+| `*.aem.page`, `*.aem.live` (pages, `.plain.html`, `query-index.json`, sheets) | the rendered site, its links and published pages | every skill but project-intake |
+| the legacy site | pages, sitemaps, CSS, whether a legacy URL still answers | project-intake, source-parity, legacy-redirects |
+| PageSpeed Insights, or Lighthouse 12 run locally | lab scores | project-outtake, the kit's Lighthouse check |
+| Jira Cloud's REST API v3 (`<team>.atlassian.net`, or `api.atlassian.com/ex/jira/<cloudId>` for a token with scopes) | the project's issue types and required fields, searches by label and key, creating, editing, commenting, attaching, transitioning | review-rounds |
+
+Limits (aem.live's docs/limits): the admin API allows 10 requests a second per project, aem.live
+and aem.page 200 a second per IP and host. legacy-redirects spaces its calls at 8 and 100 a second
+and waits out a 429. A redirects row wins over a page at the same path, on preview and on live, and
+delivery matches paths exactly (`/x.html`, `/X` and `/x/` are other paths than `/x`).
+
+Every request names itself with `DESKTOP_UA` or `MOBILE_UA` except those to Jira, which send
+`JIRA_UA` (`review-rounds`): Jira Cloud answers a POST sent with a browser's user agent with 403
+"XSRF check failed", whatever `X-Atlassian-Token` says (checked 2026-12-03).
+
+## Where output goes
+
+- Into the project's repository, to commit: the kit, `.migration/`, `PROGRESS.md`,
+  `PROJECT-LOG.md`, `status-reports/`, `project-guides/`, `review-rounds/` (but not each round's
+  `inputs/`, the client's own files, which review-rounds' setup adds to `.gitignore`).
+- Into the project's folder but ignored by git (the kit's ignore rules): `parity/`, `intake/`,
+  `import-work/`, `drafts/`, `content/` (a local mirror of DA, for preview only),
+  `test/checks/results/`, `.env`, and rendered PDFs' page images.
+- Outside the repository: `~/.safe-publish/` and `~/.legacy-redirects/` (backups, builds and
+  reports, per site), the system temp folder (progress-report's activity, Lighthouse scratch
+  files). Windows deletes temp files after about six days, so nothing that has to last goes there.
+
+## Tests
+
+- `*.test.mjs` next to the code, for `node --test`: offline, with `globalThis.fetch` replaced by a
+  stand-in that answers for the site, DA, the admin API and the legacy site
+  (`legacy-redirects/scripts/build.test.mjs` shows the pattern), and a throwaway home folder
+  for the token. One test runs a local tool: `shared/pdf/render.test.mjs` converts a document with
+  pandoc where it's installed, and skips that test where it isn't.
+- `evals/<case>/` in six skills: a fictional client's email (project-intake), a handover of a
+  public site (project-outtake), a fictional project's week built by a script (progress-report),
+  a fictional site's renamed URLs (legacy-redirects), aem.live's own pages compared across its
+  two hosts (source-parity), and a made-up client's review round and closed tickets about
+  aem.live's pages (review-rounds), planned offline with no Jira writes. Cases that ran against a
+  client's site are kept outside the repository.
+
+## Adding a skill
+
+1. A folder in `adobe-eds-skills/` named like the skill, with `SKILL.md`: `name` and a description
+   under 1024 characters without `<` or `>`, then the workflow.
+2. Scripts in its `scripts/`, using `shared/script/` and `shared/urls/` rather than copies, each
+   with a header comment and `usage:` line.
+3. `node:test` cases for the scripts, and eval cases in `evals/` that use no client's material.
+4. A row in README.md's table, the skill in `plugin.json`'s description and keywords if it changes
+   what the plugin is for, and its files in the tables above.
+5. The checks in AGENTS.md's "Before handing over a change".

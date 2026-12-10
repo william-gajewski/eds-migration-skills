@@ -1,24 +1,15 @@
-// Shared helpers for safe-publish: the site (org, site, ref), the IMS token (read from the cache
-// files the sign-in tools write, never printed), the DA and admin APIs, and content summaries that
-// compare a DA source document with a rendered .plain.html, or a DA sheet with a published one.
+// Shared helpers for safe-publish: the site (org, site, ref), the DA and admin APIs, and content
+// summaries that compare a DA source document with a rendered .plain.html, or a DA sheet with a
+// published one; plus the plumbing in shared/script/ (arguments, the sign-in token, which is never
+// printed).
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 
-// --key value, --key=value and bare --flag; positional arguments are kept in order
-export function parseArgs(argv = process.argv.slice(2)) {
-  const opts = {};
-  const pos = [];
-  for (let i = 0; i < argv.length; i += 1) {
-    const a = argv[i];
-    if (a.startsWith('--')) {
-      const eq = a.indexOf('=');
-      if (eq > -1) opts[a.slice(2, eq)] = a.slice(eq + 1);
-      else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) { opts[a.slice(2)] = argv[i + 1]; i += 1; } else opts[a.slice(2)] = true;
-    } else pos.push(a);
-  }
-  return { opts, pos };
-}
+// Arguments: a key given more than once keeps its last value; positionals are kept in order
+export { isMain, parseArgs, run } from '../../../shared/script/script.mjs';
+// The token from DA_TOKEN, DA_TOKEN_FILE, ~/.aem/da-token.json (da-auth-helper) or
+// .hlx/.da-token.json (aem content)
+export { loadToken } from '../../../shared/script/token.mjs';
 
 // org, site and ref: --org/--site/--ref, then EDS_ORG/EDS_SITE/EDS_REF, then the project's
 // .migration/project.json (previewOrg/previewSite), then fstab.yaml's DA mountpoint
@@ -47,23 +38,6 @@ export function loadConfig(opts = {}) {
     preview: `https://${ref}--${site}--${org}.aem.page`,
     live: `https://${ref}--${site}--${org}.aem.live`,
   };
-}
-
-// The IMS token from DA_TOKEN, DA_TOKEN_FILE, ~/.aem/da-token.json (da-auth-helper) or
-// .hlx/.da-token.json (aem content). Never print it.
-export function loadToken() {
-  if (process.env.DA_TOKEN) return process.env.DA_TOKEN;
-  const files = [process.env.DA_TOKEN_FILE, path.join(os.homedir(), '.aem', 'da-token.json'), path.join(process.cwd(), '.hlx', '.da-token.json')].filter(Boolean);
-  let expired = false;
-  for (const f of files) {
-    if (!fs.existsSync(f)) continue;
-    const t = JSON.parse(fs.readFileSync(f, 'utf8'));
-    const token = t.access_token || t.token;
-    if (!token) continue;
-    if (t.expires_at && t.expires_at < Date.now() + 120000) { expired = true; continue; }
-    return token;
-  }
-  throw new Error(`${expired ? 'The cached DA token has expired' : 'No DA token found'}. Sign in: npx github:adobe-rnd/da-auth-helper token > /dev/null (the output is the token: keep it out of the terminal).`);
 }
 
 // A path as people write it ("/", "/index", "nav", "/shop/", "redirects.json") to the document's
@@ -317,19 +291,3 @@ export function describe(cmp, la = 'A', lb = 'B', max = 6) {
 
 // timestamps the admin API gives as HTTP dates
 export const iso = (d) => (d ? new Date(d).toISOString().slice(0, 16).replace('T', ' ') : '-');
-
-// Run a script's main: errors print as one line (no stack trace), exit code 1.
-export async function run(main) {
-  try {
-    await main();
-  } catch (e) {
-    console.error(`error: ${e.message}`);
-    process.exit(1);
-  }
-}
-
-export const isMain = (metaUrl) => {
-  const arg = process.argv[1] ? path.resolve(process.argv[1]) : '';
-  const file = decodeURIComponent(new URL(metaUrl).pathname).replace(/^\/([A-Za-z]:)/, '$1');
-  return path.resolve(file) === arg;
-};

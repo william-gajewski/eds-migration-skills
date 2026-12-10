@@ -1,7 +1,8 @@
 // Gather the facts a client handover needs, each with its evidence and a status: in place, not set
 // up, unknown (couldn't be checked), or info. Sources: the project repository, the live site, the
-// site configuration (Config Service and Document Authoring, with a sign-in) and PageSpeed
-// Insights. Read-only; never prints a token, and records access roles as counts, not emails.
+// site configuration (Config Service and Document Authoring, with a sign-in) and Lighthouse scores
+// (PageSpeed Insights with a key, else Lighthouse run locally). Read-only; never prints a token,
+// and records access roles as counts, not emails.
 //
 // usage: node facts.mjs [--repo .] [--org o --site s --ref main] [--pages /,/about] [--psi 3]
 //          [--no-psi] [--out <dir>]
@@ -15,22 +16,12 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DESKTOP_UA, parseArgs } from '../../shared/script/script.mjs';
+import { loadToken } from '../../shared/script/token.mjs';
 
-const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' };
+const UA = { 'User-Agent': DESKTOP_UA };
 
-function parseArgs(argv = process.argv.slice(2)) {
-  const opts = {};
-  for (let i = 0; i < argv.length; i += 1) {
-    const a = argv[i];
-    if (!a.startsWith('--')) continue;
-    const eq = a.indexOf('=');
-    if (eq > -1) opts[a.slice(2, eq)] = a.slice(eq + 1);
-    else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) { opts[a.slice(2)] = argv[i + 1]; i += 1; } else opts[a.slice(2)] = true;
-  }
-  return opts;
-}
-
-const opts = parseArgs();
+const { opts } = parseArgs();
 const repo = path.resolve(opts.repo || '.');
 const out = path.resolve(opts.out || 'handover');
 const checks = [];
@@ -86,21 +77,6 @@ function siteOf() {
   };
 }
 
-// an IMS token from the usual caches; used for the configuration reads only, never printed
-function token() {
-  if (process.env.DA_TOKEN) return process.env.DA_TOKEN;
-  const files = [path.join(os.homedir(), '.aem', 'da-token.json'), path.join(repo, '.hlx', '.da-token.json'), path.join(os.homedir(), '.aem', 'ims-token.json')];
-  for (const f of files) {
-    try {
-      const t = JSON.parse(fs.readFileSync(f, 'utf8'));
-      const tok = t.access_token || t.authToken || t.token;
-      const exp = t.expires_at || (t.authTokenExpiry ? t.authTokenExpiry * 1000 : 0);
-      if (tok && (!exp || exp > Date.now() + 60000)) return tok;
-    } catch (e) { /* next */ }
-  }
-  return null;
-}
-
 // blocks that come from the AEM boilerplate and the AEM Block Collection
 const BOILERPLATE = ['accordion', 'breadcrumbs', 'cards', 'carousel', 'columns', 'embed', 'footer', 'form', 'fragment', 'header', 'hero', 'modal', 'quote', 'search', 'table', 'tabs', 'video'];
 
@@ -119,7 +95,9 @@ const VENDORS = [
 
 async function main() {
   const site = siteOf();
-  const tok = token();
+  // for the configuration reads only, never printed: the DA sign-in, or the admin API login (tried
+  // as x-auth-token on admin.hlx.page)
+  const tok = loadToken({ optional: true, admin: true, dir: repo });
   const facts = {
     generated: new Date().toISOString(), repo, site, checks, blocks: [], ci: [], psi: [],
   };

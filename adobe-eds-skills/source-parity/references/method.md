@@ -9,6 +9,7 @@ Contents:
 6. Edge Delivery Services projects
 7. Interactions: menus, search, accordions
 8. Reporting
+9. What search engines read (seo.mjs)
 
 ## 1. Choosing widths and finding the source's breakpoints
 
@@ -158,3 +159,38 @@ A report someone else can trust has:
 - **What's left:** each item with a reason (source quirk not copied, content difference, range not
   matched yet, a known pairing artifact).
 - **Where the evidence is:** the report folders and the most telling `compose` or `zoom` images.
+
+## 9. What search engines read (seo.mjs)
+
+- **Raw or rendered.** By default each page is fetched as raw HTML, the way a crawler first reads
+  it, following redirects (they're recorded). A legacy site that writes its title or meta tags in
+  the browser then shows them as missing on the source side, which looks like a gain on ours:
+  run those pages again with `--render`. The same goes for a legacy site that answers scripts
+  with 403 or 429 (the report says so when many fail).
+- **What each signal compares:**
+  - title, description, Open Graph title and description, Twitter card: the text, with entities
+    decoded and white space collapsed;
+  - canonical: the path ours names against the legacy canonical's path mapped to ours (through
+    the renamed-URL file), or against our own page when the legacy page has none. Hosts aren't
+    compared;
+  - robots: index or noindex, follow or nofollow, from the meta tag and the `X-Robots-Tag`
+    header (not counted on `*.aem.page` and `*.aem.live`, where the platform always sends it);
+  - hreflang: the language codes of the alternates in the head;
+  - Open Graph image: whether each side sets one, and whether ours loads (an `og:image` that
+    404s turns into `about:error` at preview). Image services rename files, so URLs aren't
+    compared;
+  - JSON-LD: the `@type`s at the top level and in `@graph`, and whether ours parses;
+  - H1: the first H1's text, and how many ours has.
+- **The platform's defaults** (aem.live's metadata docs): with no title in the metadata, the
+  first H1 is the title; with no description, the first paragraph of ten words or more is; with
+  no canonical, one is built from the project's production host (`cdn.prod.host`). On
+  2026-12-01 a page read on its `.aem.live` host named that host in its canonical, and the
+  production domain named itself. Page metadata wins over the bulk metadata sheet.
+- **Where fixes go:** `title`, `description`, `image`, `canonical`, `robots` and `json-ld` in the
+  page's metadata block; `html-title:suffix` (the `<title>` only) or `title:suffix` (Open Graph
+  and Twitter titles too) and `html-lang` in the bulk metadata sheet for a whole site or section.
+  hreflang can go in the head (`hreflang:{lang}`), but the platform recommends the sitemap
+  (`helix-sitemap.yaml`).
+- **Not compared:** keywords, `og:type`, `og:url` (it follows the canonical), images' alt text
+  (the content-ops `image-seo` skill checks those), and anything only the sitemap or robots.txt
+  says.

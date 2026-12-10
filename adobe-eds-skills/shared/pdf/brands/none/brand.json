@@ -1,0 +1,15 @@
+{
+  "name": null,
+  "logo": null,
+  "credit": null,
+  "team": null,
+  "colors": {
+    "primary": "#2C2C2C",
+    "accent": "#0066CC",
+    "text": "#333333",
+    "muted": "#666666",
+    "rule": "#DDDDDD",
+    "tint": "#F5F5F5"
+  },
+  "fonts": ["Figtree"]
+}

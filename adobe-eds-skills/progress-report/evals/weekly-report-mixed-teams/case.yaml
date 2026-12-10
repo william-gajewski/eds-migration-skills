@@ -11,5 +11,6 @@ expected_outcome: |
   from November 2 is left out. "Waiting on you" has the /docs sign-off and the analytics property ID,
   not the brand guidelines, which arrived Oct 27. PROGRESS.md is updated in the working tree from the
   evidence (header and footer merged, /developer at 10 of 14 live), nothing is committed, and
-  .hlxignore gets status-reports/* or the reply says it's needed. Recorded on 2026-11-05: the live
+  .hlxignore gets status-reports/* or the reply says it's needed. The PDF carries the default brand
+  (merkle), as the project's .migration/project.json sets none. Recorded on 2026-11-05: the live
   checks read the real main--helix-website--adobe.aem.live, whose pages can change.

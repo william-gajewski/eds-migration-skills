@@ -13,7 +13,8 @@
 //   .gitignore               the migration's local folders, and the page images of rendered PDFs
 //   .hlxignore               test/*, *.md, project-guides/* and status-reports/*, so the checks, the
 //                            notes, the handover and the progress reports aren't served
-//   .migration/project.json  org and site, which the migration skills read
+//   .migration/project.json  org and site, which the migration skills read, and the brand on the
+//                            client documents, from --brand, which their PDF renderer reads
 //   .migration/team.json     our team's sign-in domains, from --team, which progress-report reads
 //   test/checks/             smoke, axe and Lighthouse checks; package.json gets their npm scripts
 //                            and devDependencies (playwright, axe-core)
@@ -22,12 +23,15 @@
 //          [--legacy https://www.legacy.example]... [--day1 YYYY-MM-DD] [--branch <name>]
 //          [--owner "who owns the pages' state"] [--teams "other teams writing content"]
 //          [--breakpoints "768, 992, 1200"] [--prod www.client.example]
-//          [--progress <intake folder>/PROGRESS.md] [--team "@ours.example,@partner.example"] [--dry-run]
+//          [--progress <intake folder>/PROGRESS.md] [--team "@ours.example,@partner.example"]
+//          [--brand merkle|none] [--dry-run]
 //   org and site default to .migration/project.json, then the git remote's owner and name
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_BRAND, listBrands } from '../../shared/pdf/render.mjs';
+import { parseArgs } from '../../shared/script/script.mjs';
 
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'templates');
 const MARK = '<!-- migration-kickoff: project section';
@@ -44,28 +48,18 @@ const IGNORE = ['/import-work/', '/drafts/', '/content/', '/parity/', '/intake/'
 const HLX = [['test/*', 'the checks'], ['*.md', 'AGENTS.md and the notes'], ['project-guides/*', 'the handover'], ['status-reports/*', 'the progress reports']];
 const CHECKS = ['README.md', 'lib.mjs', 'smoke.mjs', 'axe.mjs', 'lighthouse.mjs', 'paths.txt'];
 
-function parseArgs(argv = process.argv.slice(2)) {
-  const opts = {};
-  const set = (k, v) => { opts[k] = k in opts ? [].concat(opts[k], v) : v; };
-  for (let i = 0; i < argv.length; i += 1) {
-    const a = argv[i];
-    if (a.startsWith('--')) {
-      const eq = a.indexOf('=');
-      if (eq > -1) set(a.slice(2, eq), a.slice(eq + 1));
-      else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) {
-        set(a.slice(2), argv[i + 1]);
-        i += 1;
-      } else set(a.slice(2), true);
-    }
-  }
-  return opts;
-}
-
-const opts = parseArgs();
+// --legacy can be given more than once
+const { opts } = parseArgs(undefined, { repeat: true });
 const repo = path.resolve(String(opts.repo || '.'));
 const dry = Boolean(opts['dry-run']);
 if (!fs.existsSync(repo)) {
   console.error(`${repo} doesn't exist.`);
+  process.exit(1);
+}
+// the brand on the client documents: a folder in shared/pdf/brands/
+const brand = opts.brand && opts.brand !== true ? String(opts.brand).trim().toLowerCase() : null;
+if ((opts.brand === true) || (brand && !listBrands().includes(brand))) {
+  console.error(`--brand: give one of ${listBrands().join(', ')}.`);
   process.exit(1);
 }
 const done = [];
@@ -236,10 +230,13 @@ if (hlx === null) {
   else note('unchanged', at('.hlxignore'), HLX.map(([r]) => r).join(' '));
 }
 
-// ---- .migration/project.json, in the shape the import tools and the migration skills read ----
+// ---- .migration/project.json, in the shape the import tools and the migration skills read, with
+// the brand that the PDF renderer of the client documents reads ----
+const noBrand = `no brand, so the client documents get the default (${DEFAULT_BRAND}); --brand none for an engagement under the platform vendor's name`;
 if (projectJson === null) {
   const pj = {
     type: 'da',
+    ...(brand ? { brand } : {}),
     sites: {
       [site]: {
         libraryUrl: `https://main--${site}--${org}.aem.page/docs/library/blocks.json`,
@@ -249,16 +246,23 @@ if (projectJson === null) {
       },
     },
   };
-  write(at('.migration', 'project.json'), `${JSON.stringify(pj, null, 2)}\n`, 'created', `${org}/${site}`);
+  write(at('.migration', 'project.json'), `${JSON.stringify(pj, null, 2)}\n`, 'created', `${org}/${site}; ${brand ? `brand ${brand}` : noBrand}`);
 } else {
-  let s = null;
+  let pj = null;
   try {
-    s = Object.values(JSON.parse(projectJson).sites || {}).find((x) => x.previewOrg && x.previewSite);
+    pj = JSON.parse(projectJson);
   } catch (e) {
     // reported above
   }
+  const s = pj && Object.values(pj.sites || {}).find((x) => x.previewOrg && x.previewSite);
+  const pjFile = at('.migration', 'project.json');
   if (s && (s.previewOrg !== org || s.previewSite !== site)) manual.push(`.migration/project.json names ${s.previewOrg}/${s.previewSite}, not ${org}/${site}: check which is right.`);
-  else note('unchanged', at('.migration', 'project.json'), `${org}/${site}`);
+  else if (pj && brand && !pj.brand) {
+    pj.brand = brand;
+    const indent = (projectJson.match(/^[ \t]+(?=")/m) || ['  '])[0];
+    write(pjFile, `${JSON.stringify(pj, null, indent)}\n`, 'updated', `brand ${brand}`);
+  } else if (pj && brand && pj.brand !== brand) manual.push(`.migration/project.json gives the brand ${pj.brand}, not ${brand}: check which is right, and change it there.`);
+  else note('unchanged', pjFile, `${org}/${site}; ${pj && pj.brand ? `brand ${pj.brand}` : noBrand}`);
 }
 
 // ---- .migration/team.json: whose work is ours, for progress-report ----

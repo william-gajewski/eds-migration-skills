@@ -1,0 +1,7 @@
+{
+  "issues": [
+    { "key": "WEB-11", "fields": { "status": { "name": "Done", "statusCategory": { "key": "done" } } } },
+    { "key": "WEB-12", "fields": { "status": { "name": "Done", "statusCategory": { "key": "done" } } } },
+    { "key": "WEB-13", "fields": { "status": { "name": "Done", "statusCategory": { "key": "done" } } } }
+  ]
+}
