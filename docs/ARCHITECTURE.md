@@ -34,7 +34,7 @@ few outside it), so each one can also run alone.
 | `project-intake` | the client's documents; the client's site (`survey.mjs`) | in `intake/<client>/` or a folder the person names: the work plan (Markdown and PDF), internal notes, `PROGRESS.md`, the survey |
 | `team-availability` | the intake plan (Team, Project plan, Meeting cadence, its brand); the roster and its availability (OOO) data | beside the plan, only outside the repository (`<projects>/<client>/intake/`): the check's input, `<client>-availability.json`, and the internal note (Markdown and PDF) |
 | `source-parity` | our page and the legacy page; for SEO, `.migration/redirects.config.json` and the renamed-URL file | reports in `parity/<page>/` and `parity/seo/` |
-| `import-lint` | DA organizations, sites and page sources; optionally the local `blocks/` directory and image URLs | a read-only, page-by-page Markdown and PDF report under `~/.import-lint/<org>-<site>/` |
+| `import-lint` | `.migration/project.json`, `.migration/redirects.config.json` and the renamed file (legacy origins), `blocks/` on origin/main; DA's documents and files (or a local folder of import HTML, `--from`); each image once, the way preview fetches it | a report grouped by fix (Markdown and PDF) in `~/.import-lint/<org>-<site>/<time>/`, or `--out`; nothing in DA |
 | `safe-publish` | DA, preview and live for one document; the project's site | backups and the reviewed preview's record in `~/.safe-publish/<org>-<site>/`; DA, preview and live, with `--preview`/`--publish` |
 | `legacy-redirects` | `.migration/redirects.config.json`, `.migration/renamed.json`, the query index, pages, fragments, sheets, DA, the legacy site | the config and the renamed file in `.migration/`; builds, reports and backups in `~/.legacy-redirects/<org>-<site>/`; the redirects sheet in DA and preview, with `--apply` |
 | `review-rounds` | the client's feedback (an email, annotated PDFs, screenshots) in `review-rounds/round-NN/inputs/`, `PROJECT-LOG.md` (decisions), `.migration/project.json`, `.migration/jira.json`, `.migration/redirects.config.json` (legacy URLs), pages on preview and live, the live query index (pages using a block), Jira | per round in `review-rounds/round-NN/`: `items.json` and `fixes.json` (annotated), `items.md`, `plan.md`/`plan.json`, `reply.md` and its PDF, `summary.json`; `review-rounds/verify-<date>.md`; `.migration/jira.json` (setup); with `--apply`, the tickets, comments and reopenings in Jira and the record in `.migration/review-log.json` |
@@ -69,7 +69,7 @@ nothing from the plugin.
 |:--|:--|:--|
 | `shared/script/script.mjs` | `parseArgs`, `isMain`, `pool`, `run`, `DESKTOP_UA`, `MOBILE_UA` | every skill's scripts, some through their `scripts/lib/` |
 | `shared/script/token.mjs` | `loadToken`, `SIGN_IN`, `EXPIRY_MARGIN` | import-lint, legacy-redirects, safe-publish, progress-report, project-outtake, check-machine |
-| `shared/urls/urls.mjs` | the path the import gives a legacy URL, page paths, URL lists and tables in any format, our path for a legacy URL and back | legacy-redirects (`build`, `renamed`), source-parity (`seo`), review-rounds (our path for a page a comment names) |
+| `shared/urls/urls.mjs` | the path the import gives a legacy URL, page paths, URL lists and tables in any format, our path for a legacy URL and back | legacy-redirects (`build`, `renamed`), source-parity (`seo`), review-rounds (our path for a page a comment names), import-lint (where a link goes, and how delivery would match it) |
 | `shared/pdf/render.mjs` | Markdown to PDF through pandoc and typst, with the brand kit; escapes list markers pandoc's typst writer leaves bare (`escapeMarkers`) | the `render-pdf.mjs` of project-intake, team-availability, import-lint, progress-report, project-outtake and review-rounds (each calls `cli()`); apply-starter and check-machine (brands) |
 
 Each skill's `scripts/lib/` adds what only it needs: `legacy-redirects/scripts/lib/site.mjs` (the
@@ -78,8 +78,11 @@ admin APIs, content summaries), `source-parity/scripts/lib/common.mjs` (Playwrig
 as a phone or a desktop) and `head.mjs` (what search engines read),
 `review-rounds/scripts/lib/jira.mjs` (the Jira sign-in, the settings, a REST client and Atlassian
 Document Format) and `rounds.mjs` (rounds, items, the record, a page's blocks and the pages that
-use a block), and `migration-kickoff/scripts/lib/node-version.mjs` (the Node versions the tools
-need). `review-rounds/scripts/lib/testing.mjs` holds its tests' stand-ins.
+use a block), `import-lint/scripts/lib/site.mjs` (the site, its legacy origins, the blocks on
+origin/main, a paced read-only DA client) and `lint.mjs` (a document's links, images and blocks,
+what each will do on Edge Delivery Services, and the report), and
+`migration-kickoff/scripts/lib/node-version.mjs` (the Node versions the tools need).
+`review-rounds/scripts/lib/testing.mjs` holds its tests' stand-ins.
 
 The sign-in token: `loadToken` takes `DA_TOKEN`, then the file `DA_TOKEN_FILE` names, then
 `~/.aem/da-token.json` (da-auth-helper), then `.hlx/.da-token.json` (aem content). progress-report
@@ -91,10 +94,11 @@ token that expires within two minutes is passed over. No script prints one.
 
 | Service | What for | Who |
 |:--|:--|:--|
-| `admin.da.live` (`list`, `source`, `versionlist`, `versionsource`, `config`) | DA organizations, sites and documents; sheets, history and config | import-lint, safe-publish, legacy-redirects, project-outtake |
+| `admin.da.live` (`list`, `source`, `versionlist`, `versionsource`, `config`) | DA documents, files and sheets: list, read, back up, upload, history; the DA config | import-lint, safe-publish, legacy-redirects, project-outtake |
 | `admin.hlx.page` (`status`, `preview`, `live`, `index`, `log`, `config`) | what preview and live serve, previewing and publishing, re-indexing, the audit log, the site's configuration | safe-publish, legacy-redirects, progress-report, project-outtake |
 | `*.aem.page`, `*.aem.live` (pages, `.plain.html`, `query-index.json`, sheets) | the rendered site, its links and published pages | every skill but project-intake and import-lint |
 | the legacy site | pages, sitemaps, CSS, whether a legacy URL still answers | project-intake, source-parity, legacy-redirects |
+| any image host a document names | whether preview could take the image: image bytes within 5 s, an SVG under 40 KB | import-lint |
 | PageSpeed Insights, or Lighthouse 12 run locally | lab scores | project-outtake, the kit's Lighthouse check |
 | Jira Cloud's REST API v3 (`<team>.atlassian.net`, or `api.atlassian.com/ex/jira/<cloudId>` for a token with scopes) | the project's issue types and required fields, searches by label and key, creating, editing, commenting, attaching, transitioning | review-rounds |
 
@@ -115,8 +119,8 @@ Every request names itself with `DESKTOP_UA` or `MOBILE_UA` except those to Jira
 - Into the project's folder but ignored by git (the kit's ignore rules): `parity/`, `intake/`,
   `import-work/`, `drafts/`, `content/` (a local mirror of DA, for preview only),
   `test/checks/results/`, `.env`, and rendered PDFs' page images.
-- Outside the repository: `~/.safe-publish/`, `~/.legacy-redirects/` and `~/.import-lint/` (backups, builds and
-  reports, per site), the system temp folder (progress-report's activity, Lighthouse scratch
+- Outside the repository: `~/.safe-publish/`, `~/.legacy-redirects/` and `~/.import-lint/`
+  (backups, builds and reports, per site), the system temp folder (progress-report's activity, Lighthouse scratch
   files). Windows deletes temp files after about six days, so nothing that has to last goes there.
   The intake folder next to the clone (`<projects>/<client>/intake/`), where migration-kickoff has
   project-intake write the plan, and team-availability writes its note and the check's input:
@@ -136,7 +140,8 @@ Every request names itself with `DESKTOP_UA` or `MOBILE_UA` except those to Jira
   pages (review-rounds), planned offline with no Jira writes, fictional intake plans with
   their rosters (team-availability): three checked by hand in a case without Bash, which
   `claude plugin eval` can run on Windows, and one across a clock change with the script and the
-  PDF, and the sign-in and project choice (import-lint). Cases that ran against a client's site
+  PDF, and a products batch of import HTML checked offline before upload (import-lint). Cases
+  that ran against a client's site
   are kept outside the repository.
 - `team-availability/scripts/check.test.mjs` has no stand-ins: its time zones and clock changes
   come from Node's own Intl data.

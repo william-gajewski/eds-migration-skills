@@ -14,7 +14,7 @@ Claude Code plugins by the Adobe Drago Team, published as a plugin marketplace n
 | `project-intake` | turn a client's documents and a quick survey of their site into a work plan the team can share (purpose, team, scope, gaps and questions, a plan against the usual four weeks, meeting cadence; Markdown and PDF), separate internal notes for the commercial context, and a progress tracker (`PROGRESS.md`) for the repository |
 | `team-availability` | after `project-intake`, check the plan's team against the roster and OOO dates: conflicts by project week, people proposed for open roles, meeting times outside working hours, in a concise internal PDF report kept out of the repository |
 | `source-parity` | measure how closely a migrated page matches the original at each screen width, and find what to change; across many pages, compare what search engines read (title, description, canonical, robots, hreflang, Open Graph, JSON-LD, H1) with the legacy pages |
-| `import-lint` | sign in to Document Authoring, choose a DA project, and check imported pages for missing document links, missing block implementations, absolute URLs and image issues |
+| `import-lint` | after each import batch, before preview: check the imported documents in DA (or a local folder of import HTML) for images that will break at preview, images and files still on the legacy site, links to fix, linked pages that aren't migrated and blocks without code, in one report grouped by fix with DA edit links (Markdown and PDF) |
 | `safe-publish` | preview, publish or restore after checking DA, preview and live, and who saved what, with a backup first |
 | `legacy-redirects` | build, check and upload the redirects sheet without hiding pages that have been migrated; keep legacy URLs the import renamed (`/About_Us.html` is `/about-us`) working, and check the sheet as it will behave after cutover |
 | `review-rounds` | turn each round of the client's review feedback (email, annotated PDFs, screenshots) into triaged items, one Jira ticket per fix (planned, then filed with `--apply`, never twice), checks of each fix on preview or live, and a reply that answers every point |
@@ -144,16 +144,18 @@ claude plugin install adobe-eds-skills@wgajewski-skills
   and closed tickets about aem.live's pages (planned offline: no case writes to Jira, and no case
   has Jira settings, so none can send a sign-in), fictional intake plans with their rosters
   (three checked by hand, without Bash, and one across a clock change with the script and the
-  PDF), and import-lint's sign-in and project choice. The other test cases ran against a client's
+  PDF), and a products batch of import HTML checked before upload (import-lint, offline). The
+  other test cases ran against a client's
   live site, so they're kept outside the repository. Keep eval workspaces (outputs, grading) outside it too; `*-workspace/` and
   `evals/results/` folders are ignored.
 - Every case but team-availability's `staffing-availability-check` grants Bash, and
   `claude plugin eval` refuses that on Windows (Claude Code 2.1.318: "the Windows sandbox is not
   active on this session"). Run the suite on macOS or Linux, or run a case by hand and grade it
   against its graders.
-- Run team-availability's `clock-change-and-pdf` with `--judge-model sonnet`. The default judge,
-  haiku, failed correct notes on its "only the listed absence" grader in about one vote in three,
-  where sonnet passed them and still failed a note with a planted holiday (checked 2026-12-09).
+- Run team-availability's `clock-change-and-pdf` and import-lint's `batch-before-upload` with
+  `--judge-model sonnet`. The default judge, haiku, failed correct notes and replies on their llm
+  graders in about one vote in three; sonnet's verdicts matched a reading by hand, and it still
+  failed a note with a planted holiday (checked 2026-12-09).
 - Scripts have `node:test` tests next to them (`*.test.mjs`), run offline against stand-ins for
   the sites and APIs: `node --test "adobe-eds-skills/**/*.test.mjs"`. The quotes leave the pattern
   to Node, which expands it from Node 21; on Node 20, list the files.

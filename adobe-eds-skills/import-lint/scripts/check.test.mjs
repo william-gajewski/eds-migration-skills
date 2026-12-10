@@ -1,137 +1,208 @@
 // node --test adobe-eds-skills/import-lint/scripts/check.test.mjs
-// DA responses and image URLs are stand-ins; the tests make no network requests.
+// Document Authoring and the image hosts are stand-ins for fetch: nothing leaves the machine. The
+// project is a throwaway git repository whose origin/main has the blocks.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { findTools } from '../../shared/pdf/render.mjs';
 import { audit, renderPdf } from './check.mjs';
-import { listProjects } from './projects.mjs';
 
-const root = 'https://admin.da.live';
-const auth = 'Bearer test-token';
+const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check.mjs');
+const DA = 'https://admin.da.live';
+const quiet = () => {};
+const noPdf = () => 'PDF skipped in tests';
 
-function withFetch(answer, callback) {
+// a project folder: .migration/ files, and blocks/hero on origin/main with blocks/promo only in the
+// working tree
+function project() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'import-lint-'));
+  const write = (f, body) => {
+    fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+    fs.writeFileSync(path.join(dir, f), typeof body === 'string' ? body : JSON.stringify(body));
+  };
+  write('.migration/project.json', { sites: { www: { previewOrg: 'acme', previewSite: 'www', libraryUrl: 'https://main--www--acme.aem.page/docs/library/blocks.json' } } });
+  write('.migration/redirects.config.json', { sources: [{ prefix: '', origin: 'https://www.legacy.example' }] });
+  write('blocks/hero/hero.js', 'export default function decorate() {}\n');
+  const git = (...args) => spawnSync('git', ['-C', dir, '-c', 'user.name=Test', '-c', 'user.email=test@test.example', '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...args], { encoding: 'utf8' });
+  const ok = git('init', '-q').status === 0 && git('add', '-A').status === 0 && git('commit', '-q', '-m', 'blocks').status === 0
+    && git('update-ref', 'refs/remotes/origin/main', 'HEAD').status === 0;
+  write('blocks/promo/promo.js', 'export default function decorate() {}\n');
+  return { dir, git: ok };
+}
+
+function withFetch(answer, fn) {
   const original = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (input, init = {}) => {
     const url = String(input);
     calls.push({ url, init });
-    const result = answer(url, init) || { status: 404 };
-    return new Response(result.body === undefined ? null : typeof result.body === 'string' ? result.body : JSON.stringify(result.body), {
-      status: result.status ?? 200,
-      headers: result.headers ?? {},
+    const r = await answer(url, init);
+    if (r instanceof Error) throw r;
+    const res = r || { status: 404 };
+    return new Response(res.body === undefined ? null : typeof res.body === 'string' ? res.body : JSON.stringify(res.body), {
+      status: res.status ?? 200, headers: res.headers ?? {},
     });
   };
-  return Promise.resolve(callback(calls)).finally(() => { globalThis.fetch = original; });
+  return Promise.resolve(fn(calls)).finally(() => { globalThis.fetch = original; });
 }
 
-test('project list displays only site folders and authenticates each DA request', async () => {
-  await withFetch((url) => {
-    if (url === `${root}/list`) return { body: [{ name: 'acme' }, { name: 'other' }] };
-    if (url === `${root}/list/acme`) return { body: [{ name: 'www' }, { name: 'docs', ext: 'html' }] };
-    if (url === `${root}/list/other`) return { body: [{ name: 'store' }] };
+const timeout = () => Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' });
+const lists = {
+  '': [{ name: 'index', ext: 'html' }, { name: 'about', ext: 'html' }, { name: 'products' }, { name: 'drafts' }, { name: 'docs' }, { name: '.index' }, { name: 'media' }],
+  products: [{ name: 'index', ext: 'html' }, { name: 'widget', ext: 'html' }],
+  docs: [{ name: 'library' }, { name: 'guide', ext: 'html' }],
+  media: [{ name: 'brochure', ext: 'pdf' }],
+};
+const page = (body) => `<body><header></header><main>${body}</main><footer></footer></body>`;
+const sources = {
+  'index.html': page(`<div><div class="hero"><div><div><picture><img src="https://content.da.live/acme/www/.index/good.png" alt="Good"></picture></div></div></div>
+    <p><a href="/about">fine</a> <a href="https://www.legacy.example/products/widget">full URL</a> <a href="/About">legacy way</a> <a href="/gone">gone</a> <a href="https://www.youtube.com/watch?v=1">external</a> <a href="/media/brochure.pdf">pdf</a></p>
+    <p><img src="https://content.da.live/acme/www/.index/missing.png"><img src="https://img.example/page.png"><img src="https://img.example/slow.png" alt=""><img src="https://img.example/big.svg" alt=""><img src="https://www.legacy.example/img/logo.png" alt="Logo"><img src="/local.png" alt="Local"></p>
+    <div class="promo"><div><div>Sale</div></div></div></div>
+    <div><div class="metadata"><div><div><p>Image</p></div><div><img src="https://content.da.live/acme/www/.index/good.png"></div></div></div></div>`),
+  'about.html': page('<div><p><a href="/products/">products</a></p><p><img src="https://www.legacy.example/img/logo.png" alt="Logo"></p></div>'),
+  'products/index.html': page('<div><p><a href="widget">widget</a></p></div>'),
+  'products/widget.html': page('<div><p><a href="/about">about</a> <a href="https://main--www--acme.aem.page/products/">preview host</a></p></div>'),
+  'docs/guide.html': page('<div><p>How to author.</p></div>'),
+};
+function site(url, init) {
+  if (url.startsWith(`${DA}/`)) {
+    assert.equal(init.headers.Authorization, 'Bearer test-token');
+    const list = url.match(/^https:\/\/admin\.da\.live\/list\/acme\/www\/?(.*)$/);
+    if (list) {
+      const dir = decodeURIComponent(list[1]);
+      assert.ok(lists[dir], `listed /${dir}, which should be skipped`);
+      return { body: lists[dir] };
+    }
+    const src = url.match(/^https:\/\/admin\.da\.live\/source\/acme\/www\/(.+)$/);
+    const file = src && decodeURIComponent(src[1]);
+    if (sources[file]) return { body: sources[file], headers: { 'content-type': 'text/html' } };
+    if (file === '.index/good.png') return { body: 'png', headers: { 'content-type': 'image/png' } };
     return { status: 404 };
-  }, async (calls) => {
-    const lines = [];
-    const projects = await listProjects({ token: 'test-token', log: (line) => lines.push(line) });
-    assert.deepEqual(projects, [{ org: 'acme', site: 'www' }, { org: 'other', site: 'store' }]);
-    assert.match(lines[0], /Accessible DA projects/);
-    assert.ok(calls.every(({ init }) => init.headers.Authorization === auth));
-    assert.ok(calls.every(({ url }) => !url.includes('test-token')));
-  });
+  }
+  assert.equal(init.headers?.Authorization, undefined, `the sign-in went to ${url}`);
+  if (url === 'https://img.example/page.png') return { body: '<html>sign in</html>', headers: { 'content-type': 'text/html; charset=utf-8' } };
+  if (url === 'https://img.example/slow.png') return timeout();
+  if (url === 'https://img.example/big.svg') return { body: '<svg/>', headers: { 'content-type': 'image/svg+xml', 'content-length': '51200' } };
+  if (url === 'https://www.legacy.example/img/logo.png') return { body: 'png', headers: { 'content-type': 'image/png' } };
+  return { status: 404 };
+}
+
+test('a whole-site check: links, images fetched once each, blocks on origin/main, skipped folders', async (t) => {
+  const { dir, git } = project();
+  if (!git) t.skip('git is needed for the origin/main blocks');
+  try {
+    await withFetch(site, async (calls) => {
+      const r = await audit({ cwd: dir, token: 'test-token', out: path.join(dir, 'out', 'report.md'), log: quiet, renderPdf: noPdf });
+      assert.deepEqual(r.checked, ['about.html', 'docs/guide.html', 'index.html', 'products/index.html', 'products/widget.html']);
+      const of = (type) => r.findings.filter((f) => f.type === type).map((f) => `${f.page} ${f.value}${f.why ? ` | ${f.why}` : ''}${f.fix ? ` > ${f.fix}` : ''}`).sort();
+      assert.deepEqual(of('image-breaks'), [
+        'index.html /local.png | a path with no host, which preview can\'t fetch',
+        'index.html https://content.da.live/acme/www/.index/missing.png | not in Document Authoring',
+        'index.html https://img.example/big.svg | an SVG of 50 KB: preview refuses SVGs over 40 KB',
+        'index.html https://img.example/page.png | answers with text/html, not an image',
+        'index.html https://img.example/slow.png | no answer within 5 s (preview gives each image about 5 s)',
+      ]);
+      assert.deepEqual(of('legacy-asset'), ['about.html https://www.legacy.example/img/logo.png', 'index.html https://www.legacy.example/img/logo.png']);
+      assert.deepEqual(of('link-relative'), [
+        'index.html https://www.legacy.example/products/widget > /products/widget',
+        'products/widget.html https://main--www--acme.aem.page/products/ > /products/',
+      ]);
+      assert.deepEqual(of('link-legacy-style'), ['index.html /About > /about']);
+      assert.deepEqual(of('not-in-da'), ['index.html /gone']);
+      assert.deepEqual(of('block-no-code'), ['index.html promo'], 'promo is only in the working tree, not on origin/main');
+      assert.deepEqual(r.findings.filter((f) => f.type === 'alt-missing').map((f) => [f.page, f.count]), [['index.html', 2]], 'the metadata image needs no alt');
+      const fetched = (u) => calls.filter((c) => c.url === u).length;
+      assert.equal(fetched('https://www.legacy.example/img/logo.png'), 1, 'an image on two pages is fetched once');
+      assert.equal(fetched(`${DA}/source/acme/www/.index/good.png`), 1);
+      assert.equal(calls.filter((c) => c.url.includes('youtube')).length, 0, 'external links are not checked');
+      const md = fs.readFileSync(r.reportPath, 'utf8');
+      assert.match(md, /Blocks checked against origin\/main \([0-9a-f]{7}\)/);
+      assert.match(md, /Skipped: \/drafts\/, \/docs\/library\/, and folders that start with "\."/);
+      assert.match(md, /\(https:\/\/da\.live\/edit#\/acme\/www\/index\)/);
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
-test('audit reports missing page links, missing blocks, absolute URLs, bad images and missing alt', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'import-lint-'));
-  fs.mkdirSync(path.join(dir, 'blocks', 'hero'), { recursive: true });
-  fs.mkdirSync(path.join(dir, '.migration'), { recursive: true });
-  fs.writeFileSync(path.join(dir, '.migration', 'redirects.config.json'), JSON.stringify({
-    sources: [{ origin: 'https://legacy.example', prefix: '' }],
-  }));
-  const out = path.join(dir, 'report.md');
+test('a batch: --path checks only that folder, against every page that exists', async () => {
+  const { dir } = project();
   try {
-    await withFetch((url, init) => {
-      if (url === `${root}/list/acme/www`) return { body: [{ name: 'index', ext: 'html' }, { name: 'about', ext: 'html' }, { name: 'about-us', ext: 'html' }] };
-      if (url === `${root}/source/acme/www/index.html`) return {
-        body: '<div class="hero"><p>Welcome</p></div><div class="missing-widget"></div><a href="./about">Relative</a><a href="https://content.da.live/acme/www/about.html">DA URL</a><a href="https://legacy.example/About_Us.html">Imported legacy URL</a><a href="https://legacy.example/missing.html">Missing legacy URL</a><a href="/absent">Missing</a><a href="https://www.example.test/path">External</a><img src="/assets/good.png" alt="Good"><img src="/assets/bad.png"><img src="https://images.example.test/broken.png" alt="Broken">',
-      };
-      if (url === `${root}/source/acme/www/about.html`) return { body: '<h1>About</h1>' };
-      if (url === `${root}/source/acme/www/about-us.html`) return { body: '<h1>About us</h1>' };
-      if (url === `${root}/source/acme/www/assets/good.png`) return { body: 'image' };
-      if (url === `${root}/source/acme/www/assets/bad.png`) return { status: 404 };
-      if (url === 'https://images.example.test/broken.png' && init.method === 'GET') {
-        assert.equal(init.headers.Authorization, undefined, 'the DA token must never be sent to an external image host');
-        return { status: 502 };
-      }
-      return { status: 404 };
-    }, async () => {
-      const result = await audit({
-        org: 'acme', site: 'www', token: 'test-token', cwd: dir, out, log: () => {},
-        pdfRenderer: (markdownFile, pdfFile) => {
-          assert.equal(markdownFile, out);
-          fs.writeFileSync(pdfFile, '%PDF-test');
-          return 'PDF created';
-        },
-      });
-      assert.equal(result.files.length, 3);
-      assert.equal(result.missingLinks.length, 2);
-      assert.deepEqual(result.missingLinks.map(({ target }) => target), ['missing.html', 'absent.html']);
-      assert.equal(result.missingBlocks.length, 1);
-      assert.equal(result.missingBlocks[0].name, 'missing-widget');
-      assert.equal(result.brokenImages.length, 2);
-      assert.equal(result.absoluteUrls.length, 5);
-      assert.equal(result.missingAlt.length, 1);
-      assert.equal(result.pdfPath, out.replace(/\.md$/, '.pdf'));
-      assert.equal(fs.readFileSync(result.pdfPath, 'utf8'), '%PDF-test');
-      const report = fs.readFileSync(out, 'utf8');
-      assert.match(report, /Open this page in Document Authoring/);
-      assert.match(report, /https:\/\/da\.live\/edit#\/acme\/www\/index\.html/);
-      assert.match(report, /Block implementation check: checked local blocks/);
-      assert.match(report, /Broken page links: 2/);
-      assert.match(report, /missing block implementations: 1/);
-      assert.match(report, /unloadable images: 2/);
+    await withFetch(site, async (calls) => {
+      const r = await audit({ cwd: dir, token: 'test-token', path: ['products'], out: path.join(dir, 'b.md'), log: quiet, renderPdf: noPdf });
+      assert.deepEqual(r.checked, ['products/index.html', 'products/widget.html']);
+      assert.equal(r.findings.filter((f) => f.type === 'not-in-da').length, 0, '/about exists outside the batch');
+      assert.equal(calls.filter((c) => c.url.includes('/source/acme/www/index.html')).length, 0);
+      const p = await audit({ cwd: dir, token: 'test-token', pages: ['https://www.legacy.example/about'], out: path.join(dir, 'p.md'), log: quiet, renderPdf: noPdf });
+      assert.deepEqual(p.checked, ['about.html'], 'a legacy URL names our page');
     });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('--from reads a local folder and fetches nothing', async () => {
+  const { dir } = project();
+  const from = path.join(dir, 'import-work');
+  fs.mkdirSync(path.join(from, 'products'), { recursive: true });
+  fs.writeFileSync(path.join(from, 'index.html'), page('<div><p><a href="/products/widget">w</a> <a href="/gone">g</a></p><p><img src="./hero.png" alt="Hero"><img src="https://www.legacy.example/img/logo.png" alt="L"><img src="https://img.example/x.png" alt="X"></p></div>'));
+  fs.writeFileSync(path.join(from, 'products', 'widget.html'), page('<div><p>Widget</p></div>'));
+  try {
+    await withFetch(() => { throw new Error('no request expected'); }, async (calls) => {
+      const r = await audit({ cwd: dir, token: null, from: 'import-work', out: path.join(dir, 'l.md'), log: quiet, renderPdf: noPdf });
+      assert.equal(calls.length, 0);
+      assert.deepEqual(r.findings.map((f) => `${f.type} ${f.value}`).sort(), [
+        'image-breaks ./hero.png', 'legacy-asset https://www.legacy.example/img/logo.png', 'not-in-da /gone',
+      ]);
+      assert.match(fs.readFileSync(r.reportPath, 'utf8'), /pages outside it count as not in DA\. Images weren't fetched/);
+    });
+    // signed in, but this account can't read the site: the folder is still checked
+    await withFetch(() => ({ status: 403 }), async (calls) => {
+      const r = await audit({ cwd: dir, token: 'test-token', from: 'import-work', out: path.join(dir, 'l2.md'), log: quiet, renderPdf: noPdf });
+      assert.equal(calls.length, 1);
+      assert.equal(r.findings.length, 3);
+      assert.match(fs.readFileSync(r.reportPath, 'utf8'), /not in DA \(DA couldn't be read: Document Authoring refused/);
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the command: no site is one line and exit code 1, and so is a path Git Bash rewrote', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'import-lint-cli-'));
+  try {
+    const none = spawnSync(process.execPath, [SCRIPT], { cwd: dir, encoding: 'utf8', env: { ...process.env, EDS_ORG: '', EDS_SITE: '' } });
+    assert.equal(none.status, 1);
+    assert.match(none.stderr, /^error: Which site\?/);
+    const rewritten = spawnSync(process.execPath, [SCRIPT, '--org', 'acme', '--site', 'www', '--path', 'C:/Program Files/Git/products'], {
+      cwd: dir, encoding: 'utf8', env: { ...process.env, DA_TOKEN: 'x' },
+    });
+    assert.equal(rewritten.status, 1);
+    assert.match(rewritten.stderr, /looks like a path Git Bash rewrote/);
+    const help = spawnSync(process.execPath, [SCRIPT, '--help'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(help.status, 0);
+    assert.match(help.stdout, /^usage: node check\.mjs/);
+    assert.match(help.stdout, /--from: read the documents from a local folder/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 
 const { pandoc, typst } = findTools();
-test('PDF renderer creates a PDF from the page-by-page report Markdown', {
-  skip: !pandoc || !typst ? 'pandoc and typst are needed for PDF rendering' : false,
-}, () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'import-lint-pdf-'));
-  const markdownFile = path.join(dir, 'report.md');
-  const pdfFile = path.join(dir, 'report.pdf');
+test('the PDF renders from the report, unbranded', { skip: !pandoc || !typst ? 'pandoc and typst are needed' : false }, async () => {
+  const { dir } = project();
   try {
-    fs.writeFileSync(markdownFile, [
-      '---',
-      'title: "Import health report: acme/www"',
-      'subtitle: "Page-by-page findings and author actions"',
-      'date: "2026-12-03"',
-      '---',
-      '',
-      '# Findings by page',
-      '',
-      '[Open this page in Document Authoring](https://da.live/edit#/acme/www/index.html)',
-      '',
-      'Broken page link: `/missing`.',
-      '',
-    ].join('\n'));
-    renderPdf(markdownFile, pdfFile);
-    assert.ok(fs.readFileSync(pdfFile).subarray(0, 5).equals(Buffer.from('%PDF-')));
+    await withFetch(site, async () => {
+      const r = await audit({ cwd: dir, token: 'test-token', path: ['products'], out: path.join(dir, 'r.md'), log: quiet });
+      assert.ok(fs.readFileSync(r.pdfPath).subarray(0, 5).equals(Buffer.from('%PDF-')));
+      assert.match(renderPdf(r.reportPath), /brand: none, from front matter/);
+    });
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
-});
-
-test('authentication failures are explicit and token values are not included in errors', async () => {
-  await withFetch(() => ({ status: 401 }), async () => {
-    await assert.rejects(
-      listProjects({ token: 'private-test-token', log: () => {} }),
-      (error) => error.message.includes('HTTP 401') && !error.message.includes('private-test-token'),
-    );
-  });
 });

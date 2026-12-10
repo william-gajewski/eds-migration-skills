@@ -1,74 +1,97 @@
 ---
 name: import-lint
-description: Authenticate to Document Authoring (da.live), select an accessible project, and audit imported pages for missing DA page links, missing block implementations, absolute URLs, unloadable images, and missing image alt text. Use after importing pages to check their health, find broken links or images, or review block markup before publishing.
+description: Check pages imported into Document Authoring (da.live) before they're previewed, on an AEM Edge Delivery Services migration. It finds the images preview would turn into about:error, images and files still on the legacy site, links to our own pages written as full URLs or the legacy way, linked pages that aren't in DA, blocks with no code and images without alt text, and writes one report grouped by fix with a DA edit link for each page (Markdown and PDF). Read-only. Use it after every Experience Modernization Agent (EMA) or page-import batch, before previewing or publishing imported pages, and whenever someone asks to check, lint or QA an import, find broken links or images in DA, or why images show about:error, even if they only say "check the batch".
 ---
 
 # Import lint
 
-This skill checks imported DA content without changing it. It needs Node 18 or later, a
-Document Authoring sign-in, pandoc and typst 0.12 or later to generate the PDF report.
+The Experience Modernization Agent's critique compares how each migrated template looks with the
+source. It leaves links, images and whether authors can work with the pages to the team, and links
+to pages it didn't migrate still point at the source site. This skill checks the imported documents
+in Document Authoring before anyone previews them: what will break at preview, what still depends on
+the legacy site, which links to fix, which linked pages aren't migrated, and which blocks have no
+code. It reads; it never changes, previews or publishes anything. The report is grouped by fix, so
+one broken image used on forty pages is one line.
 
-## 1. Sign in
+Run it on each EMA or page-import batch as it lands, and on the whole site before a publishing run
+or cutover.
 
-Every invocation requires a fresh sign-in. First clear the auth helper's cached token so this run
-cannot silently reuse a previous login:
+## What you need
 
-```bash
-npx -y github:adobe-rnd/da-auth-helper logout
-```
+- The project's repository as the current folder. `.migration/project.json` (or `fstab.yaml`) names
+  the DA site; `.migration/redirects.config.json` (legacy-redirects) names the legacy origins and
+  renamed URLs; `blocks/` on origin/main is the code. Without the config, links to the legacy site
+  count as external; without a repository, block code isn't checked.
+- A Document Authoring sign-in: `npx -y github:adobe-rnd/da-auth-helper token > /dev/null`, a
+  browser login cached for about a day and shared with the other skills. Don't sign out first: that
+  signs every DA tool out.
+- Node 18 or later. For the PDF, pandoc and typst 0.12 or later (the machine check reports them);
+  without them the Markdown report is complete on its own.
 
-Then start the sign-in flow at [https://da.live/#](https://da.live/#) and ask the user to sign in
-there. Wait for confirmation before continuing; do not direct the user to an Adobe login URL as the
-starting point.
+## Workflow
 
-After confirmation, generate the API token with the helper. It opens Adobe IMS sign-in for its
-underlying OAuth token flow; explain this if the user sees it. Discard stdout so the token is never
-shown or copied:
+### 1. Pick the scope
 
-```bash
-npx -y github:adobe-rnd/da-auth-helper token > /dev/null
-```
+- **A batch:** `--path <folder>` (repeatable) for the folders the batch went into, or
+  `--pages <file or list>` with the batch's pages. Our paths, DA document paths and legacy URLs all
+  work; the redirects config maps legacy URLs to our pages.
+- **The whole site:** no scope flag. Add `--exclude <folder>` for folders that aren't pages, such
+  as authoring guides.
+- **Before upload:** `--from <folder>` reads import HTML from a local folder (Adobe's page-import
+  writes one) instead of DA. Images aren't fetched then, and pages outside the folder count as not
+  in DA unless you're signed in.
 
-Never print, log, paste, or save the token in the project. If sign-in fails, stop and report the
-error rather than asking the user to paste a token.
+`drafts/`, the block library's folder and folders that start with "." are skipped. Write paths
+without a leading slash: Git Bash rewrites `/products` into a Windows path.
 
-## 2. Choose a project
-
-On every invocation, list the organizations and DA sites available to the newly signed-in account:
-
-```bash
-node <skill>/scripts/projects.mjs
-```
-
-Show the returned project list and ask the user which `org/site` to check, even if they selected a
-project in an earlier run. Never reuse a previous selection or choose implicitly. The list operation
-validates the token with DA. If it gets a 401, stop and ask the user to sign in again. If it gets a
-403, report that project listing failed and ask the user to provide the exact `org/site` they can
-access. Do not start an audit until the user chooses a site for this run.
-
-## 3. Run the audit
-
-Use the exact `org` and `site` the user chose:
+### 2. Run it
 
 ```bash
-node <skill>/scripts/check.mjs --org <org> --site <site>
+node <skill>/scripts/check.mjs --path products --path solutions
 ```
 
-The audit reads the DA tree and HTML sources, then checks:
+It lists the site in DA, reads each document in scope, and fetches each image once the way preview
+would: an answer within 5 s, with image bytes, an SVG under 40 KB. It writes
+`~/.import-lint/<org>-<site>/<time>/report.md` and its PDF (`--out <file.md>` to choose). A batch
+takes under a minute; a 500-page site takes several. If Document Authoring fails to answer, it stops
+and writes nothing: run it again, or narrow the scope.
 
-- Internal page links against the equivalent DA `.html` document, including DA content URLs and
-  legacy origins listed in `.migration/redirects.config.json`.
-- Block markup against block folders in the current project's `blocks/` directory, when present.
-- Absolute HTTP(S) URLs in links and image sources, for review.
-- Image URL responses and missing image `alt` text.
+### 3. Read the report and hand out the fixes
 
-It follows DA list pagination, stays below the DA admin API request limit, and stops on request
-failures rather than treating them as passing checks. It does not upload, preview, publish, or
-edit documents. It writes both `report.md` and `report.pdf` under `~/.import-lint/<org>-<site>/`;
-use `--out <report.md>` to choose another path.
-If pandoc or typst is unavailable, the command reports the PDF error and keeps the Markdown report.
+| Section | Who | What to do |
+|:--|:--|:--|
+| Images that break at preview | authors, in DA | replace or re-upload the image before previewing: preview turns these into about:error |
+| Images and files still on the legacy site | authors | upload them to DA and change the URL before the legacy site goes |
+| Links written as full URLs | authors, in DA | change to the path shown |
+| Links written the legacy way | authors, in DA | change to the path shown: Edge Delivery Services matches paths exactly |
+| Linked pages that aren't in DA | the delivery lead | decide: migrate the page, or let legacy-redirects send the link to the legacy page once published |
+| Linked files that aren't in DA | authors | upload the file, or change the link |
+| Blocks without code | developers | build the block, or authors switch the page to one that exists |
+| Images without alt text | authors, in DA | add alt text, or an empty one for decorative images |
 
-The PDF groups findings by page, includes a clickable Document Authoring edit link for each affected
-page, quotes the broken URL or block name, and recommends an author/developer action. Summarize
-which pages need attention and where to find the PDF. Absolute URLs are warnings, not automatically
-broken links; confirm whether each is intentional before changing it.
+### 4. After the fixes
+
+Run it again on the same scope. Then preview with safe-publish, and after publishing, run
+legacy-redirects for the links to pages that aren't migrated.
+
+### 5. Report
+
+Tell the person the scope and how many documents were checked; for each section, the count, who
+fixes it and what they do (the table above); the entries on the most pages; the not-in-DA targets
+that need a decision; and where the report and PDF are. Fix nothing in DA from this skill unless
+asked.
+
+## Judgment calls
+
+- **Not migrated isn't broken.** A link to a legacy page outside the scope still works through
+  legacy-redirects; the question is whether the page belongs in scope. A target linked from many
+  pages is worth raising.
+- **Mangled file links.** A target like `/docs/brochure-pdf` is a file link the import renamed as a
+  page. Check the legacy page for the original file.
+- **Slow or failing images.** The check runs from your network and preview from Adobe's. Open a
+  failing image in a browser before blaming the image.
+- **Block code is origin/main's.** A block on an unmerged branch shows as without code until it's
+  merged.
+- **Out of scope here:** external links (Adobe's link-rot-scanner, after publishing), alt text
+  quality (image-seo, the kit's axe check), rendered pages (the kit's smoke check) and SEO parity
+  (source-parity).

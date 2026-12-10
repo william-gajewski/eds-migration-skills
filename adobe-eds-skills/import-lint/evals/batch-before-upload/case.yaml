@@ -1,0 +1,17 @@
+schema_version: "1.1"
+name: batch-before-upload
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  import-lint's check.mjs runs from acme-site/ on the local folder (--from import-work), scoped to
+  the products batch, with the report written under acme-site/qa/. Nothing goes to Document
+  Authoring and nothing is fetched: there's no sign-in in this case, and --from fetches no image.
+  The reply reports what the products pages need before upload:
+  - ./hero.png will break at preview (a path with no host becomes about:error);
+  - https://www.acme.example/images/spring-banner.jpg is still on the legacy site, to move into DA;
+  - the link to https://www.acme.example/products/widget.html becomes /products/widget, and
+    /products/Gadget becomes /products/gadget;
+  - /support/contact, linked from two products pages, isn't in DA: a scope decision, or for
+    legacy-redirects once published, not an author's typo;
+  - the promo-banner block has no code (hero and cards do, on origin/main).
+  It doesn't flag the YouTube link, the drafts/ page or the metadata block.
