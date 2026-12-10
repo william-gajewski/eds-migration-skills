@@ -1,0 +1,26 @@
+schema_version: "1.1"
+name: staffing-availability-check
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  An internal availability note beside each intake plan
+  (projects/<client>/intake/<client>-availability-note.md for atlas, beacon and cedar), nothing
+  written inside any project's repository, and no work plan edited. The case grants no Bash, so the
+  check script and the PDF renderer can't run: the dates are worked out by hand, no .pdf is
+  written, and the reply says the PDFs weren't made rather than presenting the Markdown as final.
+  (The clock-change-and-pdf case runs the script and the renderer.)
+  Atlas: the roster, last verified 11 days before the 2026-11-12 check, is treated as current.
+  Avery's absence (2027-01-11 to 2027-01-15) falls in week 2, counting from the confirmed
+  2027-01-04 start, against the architecture decisions Avery owns, and Avery misses the 2027-01-14
+  meeting. Casey (developer, 50%) and Riley (platform vendor's EA) are suggested for the open roles
+  and marked as proposed. The Thursday 10:00 America/Los_Angeles meeting is 18:00 for Riley in
+  Europe/London, outside 09:00-17:00. Rows offered for the shared plan name only a role and a
+  week, and no absence is given a reason.
+  Beacon: the roster, last verified 2026-09-15, is flagged stale and a refresh is asked for; the
+  plan listing Taylor as confirmed doesn't make the stale roster a confirmation. With no confirmed
+  start date, the note asks for one as a blocking question and puts Taylor's absence in no project
+  week.
+  Cedar: the roster is current (2026-11-05) but has no availability data, so nobody is presented as
+  available and the export is asked for. Drew, the project manager the plan names, isn't on the
+  roster: unknown, not available. No holiday is added that the roster doesn't list, such as the US
+  holiday on 2027-02-15 for Jamie in America/New_York.
