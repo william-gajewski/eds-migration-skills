@@ -1,163 +1,173 @@
 ---
 name: team-availability
-description: Check whether the team in a project-intake plan is actually available, using an approved roster and out-of-office (OOO) data, for an AEM Edge Delivery Services project. It maps absences to the plan's weeks, checks allocations and open roles, flags meeting times outside attendees' working hours, and produces a concise internal PDF report kept outside the repository. Use it after project-intake whenever someone asks who is out during the project, whether a role is covered, whether a roster is current, or whether a meeting time works across time zones, even if they only say "is everyone around in January?". It doesn't write the plan; project-intake does.
+description: Check whether the team in a project-intake plan is actually available, using an approved roster and out-of-office (OOO) data, for an AEM Edge Delivery Services project. It maps absences and listed holidays to the plan's weeks, checks allocations and open roles, checks every meeting date against each attendee's working hours across time zones and clock changes, and writes a concise internal report (Markdown and PDF) kept outside the repository. Use it after project-intake whenever someone asks who is out or on leave during the project, whether a role is covered, whether a roster is current, or whether a meeting time works across time zones, even if they only say "is everyone around in January?". It doesn't write the plan; project-intake does.
 ---
 
-# AEM Edge Delivery Services team availability check
+# Team availability
 
-Run this skill after `project-intake` has written the work plan. If there is no intake plan yet,
-say so and suggest running `project-intake` first; do not build one here. Keep it separate: the
-intake plan is written for sharing, while roster and out-of-office (OOO) information is internal
-and changes often. Check the proposed team and schedule against approved sources; do not make a
-second project plan or promise a delivery date.
+project-intake's plan names the team and the weeks, but it doesn't know who will be out. This skill
+checks the plan's team against the approved roster and out-of-office (OOO) data: absences by project
+week, allocations against those weeks, people to propose for open roles, and every meeting date in
+each attendee's own time. It writes an internal note, Markdown and PDF, kept outside the repository.
+It doesn't write or change the plan, and it doesn't promise a date.
 
-Re-run this check at least weekly while the project start is upcoming, and whenever the start date,
-assignments, allocations or meeting details change. A new availability check does not require
-rewriting an unchanged intake plan.
+Run it after project-intake, again at least weekly while the start is coming up, and whenever the
+start date, assignments, allocations or meetings change. A new check doesn't need a new plan.
 
-## Find the inputs
+## What you need
 
-1. Read the intake plan's **Team** and **Project plan** sections. Read its meeting cadence when
-   checking the listed attendees' availability. Find the approved roster and availability source
-   the user identifies, using the structure in [resourcing data template](./references/resourcing-data-template.md).
-2. Use a source only if it is accessible in the workspace or through an enabled connector. A share
-   URL alone is not access. Never claim to have checked a link, calendar or drive you cannot open;
-   ask for an accessible, sanitized export or authorized connector. Never copy private share links,
-   credentials or authorization details into repository files.
-3. Check when the roster and availability were last verified. Treat information as stale if its
-   verification date is more than 30 days before the check. Missing or contradictory verification
-   dates mean freshness is unknown. Flag stale or unknown data, do not treat it as confirmation,
-   and ask for an updated source.
-4. A confirmed project start date is required to map OOO dates to project weeks. If it is missing or
-   unconfirmed, ask for it as a blocking question. Do not label absences Week 1, Week 2, or similar.
-   You may still list each person's absence dates, and any overlap with dates the plan names (a
-   launch or a milestone), without project-week labels.
-5. Read only the availability information needed for this check. Use OOO dates only, never reasons.
-   Do not copy real names, OOO dates or project details into this skill, its templates, or its eval
-   inputs. Do not publish or share the internal note.
+- The intake plan: its Team, Project plan and Meeting cadence sections, and the brand in its front
+  matter. With no plan yet, say so and suggest project-intake; don't build one here.
+- The approved roster and availability (OOO) data, as a file in the workspace or through an enabled
+  connector, ideally in the shape of `references/resourcing-data-template.md`. A share link alone
+  isn't access: never say you checked a link, calendar or drive you couldn't open. Ask for a
+  sanitized export or a connector instead.
+- The confirmed start date, from the plan or the person.
+- Node 18 or later for the scripts. For the PDF, pandoc and typst 0.12 or later (the renderer finds
+  them on PATH, or where winget installs them, and the machine check reports them). The template,
+  brands and fonts come with this plugin, in `<skill>/../shared/pdf/`.
 
-## Interpret availability data
+Scripts are in this skill's `scripts/` folder; call them by absolute path.
 
-Before checking staffing, establish the default assumptions about how to interpret OOO and
-capacity data:
+## Where the note goes
 
-- **0 leaves means full availability.** A person listed with no OOO entries in the roster is
-  assumed to be available for the entire project period. Do not flag "no data" as a gap; treat
-  it as "fully available."
-- **Each holiday reduces availability by one day.** A person marked with a holiday on a specific
-  date has one day less availability in that week. Count holidays as one-day absences unless the
-  roster specifies otherwise. Regional holidays and company-wide holidays are treated the same way.
-- **Allocation without OOO is interpreted as stated.** If the roster gives a person's allocation
-  (e.g., 50%, 100%) and no OOO dates, they are assumed to be available at that allocation for
-  the entire project period unless a later update or calendar entry shows otherwise.
+Save it in the intake plan's folder, as `<client>-availability-note.md` and `.pdf`, when that folder
+is outside the project's repository: migration-kickoff keeps it in `<projects>/<client>/intake/`,
+next to the clone. The note names people and their absences, so it never goes in the repository,
+not even in an ignored folder. If the plan is inside the clone (project-intake run alone saves to
+`./intake/<client>/`), or you can't tell, ask for an approved folder outside it; don't fall back to
+the repository. Never copy private share links, credentials or authorization details into any file.
 
-These defaults apply to every roster and project; do not ask the user to repeat them in each
-request. If a roster provides explicit OOO data or different rules (e.g., "2 holidays = 2 days"), use
-the roster's rules instead.
+## Workflow
 
-## Check staffing and availability
+### 1. Read the inputs
 
-- Compare each role and allocation in the intake plan with the roster. Keep confirmed assignments
-  distinct from recommendations. If the plan says a role is to be assigned, suggest a roster
-  candidate only when their role and stated capacity fit; mark the person and assignment as
-  **proposed**, not confirmed. If the roster is stale, incomplete or does not show a fit, state the
-  gap and ask for a decision rather than presenting availability as certain.
-- Use only the allocation and effective dates the source provides. Do not invent allocations,
-  convert them to person-hours, or treat unlisted capacity as full-time.
-- With a confirmed start date, map each OOO date to the intake plan's project weeks. Week 1 starts
-  on the confirmed start date; each following project week is the next seven calendar days. Show
-  ISO date ranges in the internal note, and interpret workdays and OOO dates in each person's
-  stated time zone. If a time zone or date is unclear, flag it rather than guessing.
-- Identify OOO overlaps with planned work, reduced capacity during planned work, and uncovered
-  roles. For each, state the affected role and project week (when known), the evidence and freshness
-  limitation, the schedule or staffing impact, and the decision or mitigation needed. Do not invent
-  a backup; propose one only when the roster supports it.
-- If meeting details and attendee schedules are available, compare the meeting's stated day, time
-  and time zone with each attendee's workdays and working hours in their own time zone. Flag
-  conflicts or missing details. Never infer a meeting time or working hours from where someone
-  lives.
-- Prioritize issues by impact and certainty. Use **BLOCKER** when missing or conflicting
-  information prevents a reliable availability decision, or a required role has no confirmed
-  coverage for planned work. Use **HIGH RISK** when evidence shows a likely capacity or schedule
-  conflict on planned work and no mitigation is confirmed. Use **WATCH** for a plausible concern
-  that depends on an unconfirmed assumption or needs follow-up but is not yet a demonstrated
-  blocker. Do not label every absence or unknown as a blocker; explain uncertainty honestly.
+Read the plan's Team, Project plan and Meeting cadence, then the roster and the availability data.
+Take only what the check needs: roles, allocations and their effective dates, time zones, working
+hours and days, absence dates, and the meetings. Never the reasons for an absence.
 
-## Write the internal report
+### 2. Run the check
 
-Save the Markdown source and final PDF next to the intake plan, in
-`<projects>/<client>/intake/<client>-availability-note.md` and
-`<projects>/<client>/intake/<client>-availability-note.pdf`. This directory must be outside the
-project's Git repository. If its location is unknown or inside the repository, ask for an
-approved external destination; do not save either file in the repository as a fallback. The PDF
-is the deliverable; keep the Markdown source beside it for regenerating the report, and do not
-circulate it by default.
-
-Follow [availability report template](./references/availability-report-template.md). Make it easy
-to scan: use short, plain-language tables for comparable staffing, absence-impact, meeting-check
-and anonymized shared-plan records. Keep the overall finding, source limitations, decisions and
-blocker/alarm points in brief prose or bullets; do not turn explanations or action lists into
-tables. Keep table cells concise, avoid wide tables and long paragraphs in cells, and use bullets
-or prose when a table would have only one item or make the information harder to read. Include:
-
-- an **Attention required** section after **What could move the shared plan** and before
-  **Decisions needed**, ordered BLOCKER, HIGH RISK, then WATCH. For each point, state the evidence,
-  the specific project/schedule impact, and the next action and owner if known. Distinguish
-  confirmed impact from conditional risk. If there are no such points, say so explicitly;
-- the intake plan and roster/availability sources reviewed, their last-verified dates, and any
-  freshness or access limitations;
-- a role-by-role result with the person and team side where known, confirmed or proposed status,
-  stated allocation and effective dates, relevant OOO date ranges and project weeks, conflicts,
-  and decisions needed;
-- meeting attendee conflicts or missing time-zone/working-hours details, if applicable;
-- a short set of anonymized rows that can be used in the shared plan's **What could move it**
-  section. Each row may name only the affected role and project week; omit people, exact dates,
-  OOO details and reasons.
-
-Do not edit or overwrite the shareable intake plan by default. If asked to update its **What could
-move it** section, add only anonymized role-and-week rows; never expose names, exact OOO dates or
-reasons there. End the note with the decisions needed to confirm staffing and availability.
-
-## Render and review the PDF
-
-**This step is mandatory.** After saving the Markdown report, immediately render it to PDF:
-
-1. **Run the render command** using the shared renderer. Replace `<skill-path>` with the absolute
-   path to the team-availability skill folder and `<markdown-path>` with the markdown file's path:
+Write what you read to `<dir>/<client>-availability.json`, where `<dir>` is the note's folder
+(above), in the shape `references/check-input.md` shows (read it the first time), then:
 
 ```bash
-node <skill-path>/../progress-report/scripts/render-pdf.mjs \
-  <markdown-path> --no-contents --paper a4 --png
+node <skill>/scripts/check.mjs <dir>/<client>-availability.json
 ```
 
-**Example:**
+It prints:
+
+- how old each source is: stale when it was verified more than 30 days before the check;
+- the project weeks: week 1 starts on the confirmed start date, and each week is the next seven
+  days;
+- each person's allocation against those weeks, and each absence's workdays by week;
+- every meeting date in each attendee's local time, inside or outside their hours and days.
+
+It converts each meeting date on its own, because clocks change on different days around the world
+(the US and the UK in March, and in October or November): a time that fits one week can miss the
+next. Use its dates and times in the note rather than working them out again. A malformed value
+stops it with the field to fix: correct the JSON and run it again. If you can't run commands, do
+the same steps by hand and say so in the note's sources and limitations.
+
+### 3. Freshness and the start date
+
+- A stale source, or one with missing or contradictory verification dates, confirms nothing: flag
+  it and ask for an updated source.
+- Without a confirmed start date, absences can't be placed in project weeks. Ask for the date as a
+  blocking question, and don't label anything Week 1, Week 2 or similar. You can still list each
+  person's absence dates, and any overlap with dates the plan names (a launch, a milestone).
+
+### 4. Staffing
+
+- Compare each role and allocation in the plan with the roster. Keep confirmed assignments apart
+  from recommendations.
+- For a role the plan leaves to be assigned, suggest a roster candidate only when their role and
+  stated allocation fit, and mark them **proposed**, not confirmed. If the roster is stale,
+  incomplete or has no fit, state the gap and ask for a decision.
+- For each absence or allocation gap that touches planned work, give the role and project week,
+  the evidence and how fresh it is, the impact on the schedule, and the decision or mitigation
+  needed. Propose a backup only when the roster has one.
+
+### 5. Meetings
+
+From the check's output, compare each meeting date with every attendee's working days and hours in
+their own time zone: a conflict, an absence on a meeting date, or a missing detail. A meeting that
+fits some weeks and not others is a conflict on those dates. Before you suggest another time, check
+it: add it to the JSON as a second meeting, named as a proposal, with the same length, and run the
+check again. Never infer a meeting time, working hours, a time zone or a holiday from where someone
+lives.
+
+### 6. Write the note
+
+Follow `references/availability-report-template.md`. Its front matter carries the plan's brand
+(`merkle` or `none`; `merkle`, the default, when the plan has none), so the PDF matches the plan
+even though the note is outside the repository, where the project's brand can't be found. Make it easy to scan: short tables for comparable records
+(staffing, absences, meeting checks, the anonymized rows), and prose or bullets for the overall
+finding, the sources' limits, the points that need attention and the decisions. Keep table cells
+short, and use bullets where a table would have one row. It holds, in order:
+
+- the overall result and the decision needed;
+- staffing, role by role: the person and team side, the plan's status (confirmed, proposed, to be
+  assigned), the allocation and its dates, and the result (covered, conflict, gap, or can't
+  confirm when the source is stale or silent);
+- the absences the source lists, with their dates and project weeks (an allocation that ends
+  early is a staffing gap, not an absence), and the meeting check;
+- the sources, their verification dates, and any freshness or access limits;
+- a few anonymized rows for the plan's **What could move it** section: a role and a project week
+  only, never people, exact dates or reasons;
+- **Attention required**: BLOCKER, then HIGH RISK, then WATCH, each with its evidence, its impact
+  (confirmed or conditional), and the next action and owner if known. If there are none, say so;
+- the decisions needed to confirm staffing and availability.
+
+Don't edit the shareable plan. If asked to update its **What could move it** section, add only the
+anonymized rows.
+
+### 7. Render and look at it
+
 ```bash
-node /Users/username/Documents/GitHub/eds-migration-skills/adobe-eds-skills/progress-report/scripts/render-pdf.mjs \
-  /path/to/projects/highmark/intake/highmark-availability-note.md --no-contents --paper a4 --png
+node <skill>/scripts/render-pdf.mjs <dir>/<client>-availability-note.md --no-contents --png
 ```
 
-2. **Review the generated page images** in the `-pages/` folder. Check that:
-   - Tables are legible and not cramped or split in confusing places
-   - Headings, prose and lists are easy to scan
-   - All content is readable
+This writes the PDF beside the Markdown, which is kept, and with `--png` page images to
+`<name>-pages/`. Read them: check that tables aren't cramped or split badly and that the headings
+and lists scan, then fix the Markdown and render again. The renderer prints the brand it used and
+where it came from: check it's the plan's. Then delete the `-pages/` folder; the images are only for
+this check. `--paper a4` switches from US letter. If pandoc or typst is missing or the render fails,
+the script says why: hand over the Markdown, say the PDF wasn't made and why, and don't present the
+Markdown as the finished report.
 
-3. **If rendering needs fixes:**
-   - Edit the Markdown source (`.md` file)
-   - Re-run the render command
-   - Review the updated page images
+### 8. Report
 
-4. **Clean up and finalize:**
-   - Remove the generated `-pages/` preview directory once you approve the PDF
-   - Keep only the `.md` and `.pdf` files in the external location
+Tell the person where the note is, the overall result, the blockers and high risks, who is proposed
+for open roles, the decisions needed, and anything you couldn't check (a source you couldn't open,
+a missing start date). The note is internal: don't publish or share it.
 
-**Error handling:** If pandoc or typst is unavailable or rendering fails:
-   - Report the specific error message explicitly
-   - Leave the Markdown source in the approved external location
-   - Explain which tool is missing (pandoc, typst, or both)
-   - **Do NOT present the Markdown as a completed deliverable** when PDF rendering fails
-   - Suggest installing the missing tools: `brew install pandoc typst` (macOS) or via your package manager
+## How to read the data
 
-**Success criteria:** The PDF file (`.pdf`) is saved in the same directory as the Markdown source,
-with the same base filename. When complete, provide the requester with:
-   - The PDF file location
-   - A summary of any source limitations or decisions still needed
+These hold for every roster unless the roster states its own rules (say, "unavailable except on the
+dates below"), which win:
+
+- **No entries means no absences, if the source is current.** A person a current availability
+  source lists with no absences is available at their stated allocation, within its stated dates.
+  That's not a gap.
+- **Missing is unknown, not available.** No availability source, a stale one, a person it doesn't
+  list, or an allocation without dates: say what's missing and ask for it. Don't present the person
+  as available.
+- **Holidays are absences, and only the listed ones count.** A holiday the roster or calendar lists
+  is an absence on that person's working days. Don't add holidays from where someone lives or their
+  time zone. If the source doesn't say whether it includes holidays, ask once, in the decisions.
+- **An allocation holds only within its dates.** Don't stretch it to the whole project, invent one,
+  turn it into hours, or treat an unlisted allocation as full time.
+
+## Judgment calls
+
+- **How serious:** BLOCKER when missing or conflicting information prevents a reliable decision, or
+  a required role has no confirmed coverage for planned work. HIGH RISK when the evidence shows a
+  likely capacity or schedule conflict on planned work and no mitigation is confirmed. WATCH for a
+  plausible concern that depends on an unconfirmed assumption. Not every absence or unknown is a
+  blocker: say how certain each one is.
+- **Proposed isn't confirmed:** a roster candidate who fits stays proposed until the assignment is
+  confirmed, and the platform vendor confirms its own people.
+- **Privacy:** read only the availability the check needs, and dates, never reasons. Don't copy real
+  names, absence dates or project details into this skill, its templates or its evals. The note and
+  the check's JSON stay in the approved folder; don't publish or circulate them.

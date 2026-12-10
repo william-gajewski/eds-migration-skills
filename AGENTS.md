@@ -10,8 +10,8 @@ the skills, their scripts and the shared code fit together: [docs/ARCHITECTURE.m
   plugin, `adobe-eds-skills/`: skills for migrating a site to AEM Edge Delivery Services with
   Document Authoring (da.live).
 - The skills, in the order a project uses them: `migration-kickoff`, `project-intake`,
-  `source-parity`, `safe-publish`, `legacy-redirects`, `review-rounds`, `progress-report`,
-  `project-outtake`.
+  `team-availability`, `source-parity`, `safe-publish`, `legacy-redirects`, `review-rounds`,
+  `progress-report`, `project-outtake`.
 - `plugin.json` sets no `version`, so every commit on `main` is a release. Teammates with
   auto-update get it within a session or two. Work on a branch, and merge only what's ready.
 
@@ -109,9 +109,9 @@ node adobe-eds-skills/migration-kickoff/scripts/check-machine.mjs
 - A change to what a skill does also gets eval cases, and a re-run of the evals it can affect, in
   the repository and the private ones. Plan them when proposing the change, not after.
 - In-repo cases are in `<skill>/evals/<case>/` (`case.yaml`, `prompt.md`, `graders/*.md`,
-  `files/`). Every case grants Bash, which `claude plugin eval` refuses on Windows (Claude Code
-  2.1.318): run the suite on macOS or Linux, or run the case by hand and grade it against its
-  graders.
+  `files/`). Every case but team-availability's `staffing-availability-check` grants Bash, which
+  `claude plugin eval` refuses on Windows (Claude Code 2.1.318): run the suite on macOS or Linux,
+  or run the case by hand and grade it against its graders.
 - After a manifest change, both validations pass with one warning, the missing `version`.
 - Line endings are LF (`.gitattributes`); `git ls-files --eol` shows any that aren't.
 - README.md and `plugin.json` are edited by most branches: merge `main` into a branch before

@@ -1,3 +1,10 @@
+---
+title: "Beacon: website migration"
+subtitle: "Work plan (draft)"
+date: "November 9, 2026"
+brand: none
+---
+
 # Beacon work plan (fictional)
 
 ## Team

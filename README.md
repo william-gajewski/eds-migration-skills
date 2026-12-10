@@ -141,14 +141,18 @@ claude plugin install adobe-eds-skills@wgajewski-skills
   export, and aem.live's own site stands in for its pages), a fictional site's renamed URLs
   (offline), aem.live's own pages compared across its two hosts, a made-up client's review round
   and closed tickets about aem.live's pages (planned offline: no case writes to Jira, and no case
-  has Jira settings, so none can send a sign-in), and two fictional intake plans with their
-  rosters. The other test cases ran against a client's live site, so they're kept outside the
+  has Jira settings, so none can send a sign-in), and fictional intake plans with their rosters
+  (three checked by hand, without Bash, and one across a clock change with the script and the
+  PDF). The other test cases ran against a client's live site, so they're kept outside the
   repository. Keep eval workspaces (outputs, grading) outside it too; `*-workspace/` and
   `evals/results/` folders are ignored.
 - Every case but team-availability's `staffing-availability-check` grants Bash, and
   `claude plugin eval` refuses that on Windows (Claude Code 2.1.318: "the Windows sandbox is not
   active on this session"). Run the suite on macOS or Linux, or run a case by hand and grade it
   against its graders.
+- Run team-availability's `clock-change-and-pdf` with `--judge-model sonnet`. The default judge,
+  haiku, failed correct notes on its "only the listed absence" grader in about one vote in three,
+  where sonnet passed them and still failed a note with a planted holiday (checked 2026-12-09).
 - Scripts have `node:test` tests next to them (`*.test.mjs`), run offline against stand-ins for
   the sites and APIs: `node --test "adobe-eds-skills/**/*.test.mjs"`. The quotes leave the pattern
   to Node, which expands it from Node 21; on Node 20, list the files.

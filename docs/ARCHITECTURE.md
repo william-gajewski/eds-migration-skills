@@ -32,6 +32,7 @@ few outside it), so each one can also run alone.
 |:--|:--|:--|
 | `migration-kickoff` | the client's documents, the legacy site, the machine | runs `project-intake`; the kit (below), `.migration/redirects.config.json` through legacy-redirects' `init.mjs`, and `parity/baseline/` (the legacy site's breakpoints, screenshots and Lighthouse scores) through source-parity's scripts and the kit's checks |
 | `project-intake` | the client's documents; the client's site (`survey.mjs`) | in `intake/<client>/` or a folder the person names: the work plan (Markdown and PDF), internal notes, `PROGRESS.md`, the survey |
+| `team-availability` | the intake plan (Team, Project plan, Meeting cadence, its brand); the roster and its availability (OOO) data | beside the plan, only outside the repository (`<projects>/<client>/intake/`): the check's input, `<client>-availability.json`, and the internal note (Markdown and PDF) |
 | `source-parity` | our page and the legacy page; for SEO, `.migration/redirects.config.json` and the renamed-URL file | reports in `parity/<page>/` and `parity/seo/` |
 | `safe-publish` | DA, preview and live for one document; the project's site | backups and the reviewed preview's record in `~/.safe-publish/<org>-<site>/`; DA, preview and live, with `--preview`/`--publish` |
 | `legacy-redirects` | `.migration/redirects.config.json`, `.migration/renamed.json`, the query index, pages, fragments, sheets, DA, the legacy site | the config and the renamed file in `.migration/`; builds, reports and backups in `~/.legacy-redirects/<org>-<site>/`; the redirects sheet in DA and preview, with `--apply` |
@@ -68,7 +69,7 @@ nothing from the plugin.
 | `shared/script/script.mjs` | `parseArgs`, `isMain`, `pool`, `run`, `DESKTOP_UA`, `MOBILE_UA` | every skill's scripts, some through their `scripts/lib/` |
 | `shared/script/token.mjs` | `loadToken`, `SIGN_IN`, `EXPIRY_MARGIN` | legacy-redirects, safe-publish, progress-report, project-outtake, check-machine |
 | `shared/urls/urls.mjs` | the path the import gives a legacy URL, page paths, URL lists and tables in any format, our path for a legacy URL and back | legacy-redirects (`build`, `renamed`), source-parity (`seo`), review-rounds (our path for a page a comment names) |
-| `shared/pdf/render.mjs` | Markdown to PDF through pandoc and typst, with the brand kit; escapes list markers pandoc's typst writer leaves bare (`escapeMarkers`) | the `render-pdf.mjs` of project-intake, progress-report, project-outtake and review-rounds (each calls `cli()`); apply-starter and check-machine (brands) |
+| `shared/pdf/render.mjs` | Markdown to PDF through pandoc and typst, with the brand kit; escapes list markers pandoc's typst writer leaves bare (`escapeMarkers`) | the `render-pdf.mjs` of project-intake, team-availability, progress-report, project-outtake and review-rounds (each calls `cli()`); apply-starter and check-machine (brands) |
 
 Each skill's `scripts/lib/` adds what only it needs: `legacy-redirects/scripts/lib/site.mjs` (the
 redirects config, rate-limited fetches, the site), `safe-publish/scripts/lib/eds.mjs` (the DA and
@@ -116,6 +117,9 @@ Every request names itself with `DESKTOP_UA` or `MOBILE_UA` except those to Jira
 - Outside the repository: `~/.safe-publish/` and `~/.legacy-redirects/` (backups, builds and
   reports, per site), the system temp folder (progress-report's activity, Lighthouse scratch
   files). Windows deletes temp files after about six days, so nothing that has to last goes there.
+  The intake folder next to the clone (`<projects>/<client>/intake/`), where migration-kickoff has
+  project-intake write the plan, and team-availability writes its note and the check's input:
+  they name people and their absences, so they never go in the repository.
 
 ## Tests
 
@@ -124,12 +128,16 @@ Every request names itself with `DESKTOP_UA` or `MOBILE_UA` except those to Jira
   (`legacy-redirects/scripts/build.test.mjs` shows the pattern), and a throwaway home folder
   for the token. One test runs a local tool: `shared/pdf/render.test.mjs` converts a document with
   pandoc where it's installed, and skips that test where it isn't.
-- `evals/<case>/` in six skills: a fictional client's email (project-intake), a handover of a
+- `evals/<case>/` in seven skills: a fictional client's email (project-intake), a handover of a
   public site (project-outtake), a fictional project's week built by a script (progress-report),
   a fictional site's renamed URLs (legacy-redirects), aem.live's own pages compared across its
-  two hosts (source-parity), and a made-up client's review round and closed tickets about
-  aem.live's pages (review-rounds), planned offline with no Jira writes. Cases that ran against a
-  client's site are kept outside the repository.
+  two hosts (source-parity), a made-up client's review round and closed tickets about aem.live's
+  pages (review-rounds), planned offline with no Jira writes, and fictional intake plans with
+  their rosters (team-availability): three checked by hand in a case without Bash, which
+  `claude plugin eval` can run on Windows, and one across a clock change with the script and the
+  PDF. Cases that ran against a client's site are kept outside the repository.
+- `team-availability/scripts/check.test.mjs` has no stand-ins: its time zones and clock changes
+  come from Node's own Intl data.
 
 ## Adding a skill
 

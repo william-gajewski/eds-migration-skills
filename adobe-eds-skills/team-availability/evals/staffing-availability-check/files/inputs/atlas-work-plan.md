@@ -1,3 +1,10 @@
+---
+title: "Atlas: website migration"
+subtitle: "Work plan (draft)"
+date: "November 9, 2026"
+brand: merkle
+---
+
 # Atlas work plan (fictional)
 
 ## Team

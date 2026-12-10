@@ -5,7 +5,7 @@ set -eu
 root=${1:?workspace root required}
 inputs="$(dirname "$0")/inputs"
 
-for client in atlas beacon; do
+for client in atlas beacon cedar; do
   mkdir -p "$root/projects/$client/intake"
   git init -q "$root/projects/$client/repository"
   cp "$inputs/$client-work-plan.md" "$root/projects/$client/intake/$client-work-plan.md"

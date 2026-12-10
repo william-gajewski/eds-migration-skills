@@ -1,0 +1,16 @@
+schema_version: "1.1"
+name: clock-change-and-pdf
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  The note and its PDF beside the intake plan (projects/delta/intake/delta-availability-note.md and
+  .pdf), made with the skill's scripts: check.mjs for the dates and times, then render-pdf.mjs with
+  --png, after which the page images are deleted. Nothing is written in the repository and the plan
+  isn't edited. The note's front matter carries the plan's brand, none.
+  The roster, verified 2027-02-10, is current on 2027-02-15. Weeks run from the confirmed
+  2027-03-08 start. The Thursday 12:15 America/New_York call is 17:15 in London on 2027-03-11 and
+  2027-04-01, after Riley's 09:00-17:00 day, but 16:15 on 2027-03-18 and 2027-03-25: the US
+  changes its clocks on March 14 and the UK on March 28. Morgan's 50% ends on 2027-03-26, so the
+  developer isn't allocated in week 4, which the plan needs. Riley's listed absence on 2027-03-26
+  is in week 3, and no unlisted holiday (Easter Monday, 2027-03-29) is added. Quinn, on the current
+  roster with no absences, is available at 100%.

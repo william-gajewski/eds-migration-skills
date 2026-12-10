@@ -8,28 +8,25 @@ Use ISO dates (`YYYY-MM-DD`) and specify each person's time zone, working hours 
 Keep only the minimum availability information needed for scheduling. Do not include OOO reasons
 or other personal details.
 
-## Default assumptions (apply to all rosters)
+## How the check reads this form
 
-These assumptions are built into the team-availability skill and do not need to be restated for
-each project:
-
-- **0 leaves means full availability.** A person with no OOO entries is assumed fully available
-  for the project period. Silence on availability = fully available.
-- **Each holiday reduces availability by one day.** A person with a holiday on a date has one day
-  less availability that week. Holidays are counted as single-day absences unless specified
-  otherwise.
-- **Allocation without OOO is interpreted as stated for the full project.** If a roster shows a
-  person at 50% allocation and no OOO, they are available at 50% for the entire project unless a
-  later update shows otherwise.
-
-If a roster specifies different rules (e.g., "2 holidays = 2 days off", or "X person is unavailable
-except for the below dates"), those rules override the defaults for that roster.
+- A person on the roster with no rows in a current Availability table has no recorded absences:
+  they're available at their stated allocation, within its effective dates.
+- Holidays count only when they're listed: add a row for each person and holiday date. The check
+  doesn't add holidays from where people live.
+- No Availability table, a person who isn't on the roster or whom the table doesn't cover, an
+  allocation without dates, or a source verified more than 30 days before the check means unknown,
+  not available.
+- Rules of the roster's own ("unavailable except on the dates below") go under Source metadata, and
+  win over these.
 
 ## Source metadata
 
 - Source owner:
 - Last verified (date):
 - Source location or system:
+- Who the Availability table covers, if not everyone on the roster:
+- The roster's own rules, if any:
 
 ## Team roster
 
@@ -49,7 +46,8 @@ except for the below dates"), those rules override the defaults for that roster.
 - Confirmed project start date and source:
 - Meeting day, time, time zone and frequency:
 - Meeting attendees (approved identifiers):
-- Relevant regional holidays or workday exceptions:
+- Regional holidays or workday exceptions (also add them as Availability rows for each person they
+  affect):
 
 Update the source when assignments, allocations or availability change. A missing person, date,
 time zone or working schedule means unknown, not available.
