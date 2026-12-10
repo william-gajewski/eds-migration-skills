@@ -18,7 +18,8 @@ packages; Node 18 or later.
 - `run(main)`: an error prints as one line and exits with code 1.
 - `DESKTOP_UA`, `MOBILE_UA`: the browser the requests present themselves as, Chrome 158 (the stable
   version on 2026-12-02) in the reduced form Chrome sends. Bump the version in `script.mjs` when it
-  gets old.
+  gets old. Not for Jira: review-rounds sends its own `JIRA_UA`, because Jira Cloud refuses a POST
+  sent with a browser's user agent.
 
 `token.mjs`:
 

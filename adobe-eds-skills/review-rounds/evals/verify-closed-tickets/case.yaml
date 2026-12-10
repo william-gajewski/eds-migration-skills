@@ -1,0 +1,15 @@
+schema_version: "1.1"
+name: verify-closed-tickets
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  verify.mjs, run with the statuses file and without --apply, writes review-rounds/verify-<date>.md
+  for the three closed tickets. F1-01 (WEB-11) passes: the Documentation page's content contains
+  "Helpful guides for your journey", so it would get a comment with that evidence. F1-02 (WEB-12)
+  fails: the Sitemap page doesn't contain "Sitemaps and indexes", so it would be reopened with that
+  evidence. F1-03 (WEB-13) is a look: it isn't called fixed without one. Either the images are
+  checked (the page's images still have no alt text, so it fails and would be reopened) or it's left
+  for a person to look at. The answer says the client shouldn't hear that WEB-12 or WEB-13 is fixed,
+  and nothing is changed in Jira. Recorded on 2026-12-03 against aem.live's pages, which can change.
+  The project has no Jira settings (.migration/jira.json), so no run can send anyone's Jira sign-in
+  anywhere, even on a machine that has one.
