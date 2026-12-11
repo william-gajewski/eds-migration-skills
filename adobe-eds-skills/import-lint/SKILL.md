@@ -36,15 +36,18 @@ or cutover.
 - **A batch:** `--path <folder>` (repeatable) for the folders the batch went into, or
   `--pages <file or list>` with the batch's pages. Our paths, DA document paths and legacy URLs all
   work; the redirects config maps legacy URLs to our pages.
-- **The whole site:** no scope flag. Add `--exclude <folder>` for folders that aren't pages, such
-  as authoring guides.
-- **Before upload:** `--from <folder>` reads import HTML from a local folder (Adobe's page-import
-  writes one) instead of DA. Images aren't fetched then, and pages outside the folder count as not
-  in DA unless you're signed in. The folder's own `redirects.json`, if it has one, stands in for
-  DA's sheet.
+- **The whole site:** no scope flag.
+- **Before upload:** `--from <folder>` reads import HTML from a local folder instead of DA. Adobe's
+  page-import saves each page as `<path>.plain.html` under the project, so for its output run
+  `--from .` from the project's root, with `--path` for the batch; any other folder of `.html`
+  documents works too. Images aren't fetched then, and pages outside the folder count as not in DA
+  unless you're signed in. The folder's own `redirects.json`, if it has one, stands in for DA's
+  sheet.
 
-`drafts/`, the block library's folder and folders that start with "." are skipped. Write paths
-without a leading slash: Git Bash rewrites `/products` into a Windows path.
+`--exclude <folder>` (repeatable) leaves a folder out of any scope, such as authoring guides; links
+to its pages still count as links to pages that exist. `drafts/`, the block library's folder and
+folders that start with "." are skipped unless the scope asks for them. Write paths without a
+leading slash: Git Bash rewrites `/products` into a Windows path.
 
 ### 2. Run it
 

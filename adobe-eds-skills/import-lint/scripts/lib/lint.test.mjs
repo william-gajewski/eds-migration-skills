@@ -115,4 +115,9 @@ test('the report groups findings by fix, caps each line at five pages, and links
   assert.match(md, /\| Linked pages that aren't in DA \| 3 \| 7 \|/);
   assert.match(md, /- \[\/a\]\(https:\/\/da\.live\/edit#\/acme\/www\/a\): links to pages not in DA \(3\), images without alt text \(3\)/);
   assert.doesNotMatch(md, /\.html\)/, 'no editor link ends in .html');
+  const local = reportMarkdown({
+    from: 'C:\\work\\"import"', scope: 'the whole site', checked: 1, withFindings: 0, generated: '2026-12-10', notes: [], findings: [],
+  });
+  const title = local.split('\n').find((l) => l.startsWith('title: '));
+  assert.equal(JSON.parse(title.slice('title: '.length)), 'Import check: C:\\work\\"import"', 'a folder\'s backslashes and quotes stay inside the front matter\'s string');
 });

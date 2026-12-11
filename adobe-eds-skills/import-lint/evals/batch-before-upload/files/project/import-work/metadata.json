@@ -1,0 +1,12 @@
+{
+  "url": "https://www.acme.example/products/",
+  "timestamp": "2026-12-09T15:20:00.000Z",
+  "paths": {
+    "documentPath": "/products/index",
+    "htmlFilePath": "products/index.plain.html",
+    "mdFilePath": "products/index.md",
+    "dirPath": "products",
+    "filename": "index"
+  },
+  "html": { "filePath": "./import-work/cleaned.html" }
+}

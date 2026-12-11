@@ -247,10 +247,12 @@ export function reportMarkdown(r) {
   const groups = group(r.findings);
   const pagesOf = (type) => new Set(groups.get(type).flatMap((e) => e.pages)).size;
   const where = r.org ? `${r.org}/${r.site}` : r.from;
+  // JSON strings are YAML's double-quoted strings, escapes included: a folder's backslash or quote
+  // can't break the front matter, which would stop the PDF
   const lines = [
     '---',
-    `title: "Import check: ${where}"`,
-    `subtitle: "${r.scope}"`,
+    `title: ${JSON.stringify(`Import check: ${where}`)}`,
+    `subtitle: ${JSON.stringify(r.scope)}`,
     `date: "${r.generated.slice(0, 10)}"`,
     'brand: none',
     '---',

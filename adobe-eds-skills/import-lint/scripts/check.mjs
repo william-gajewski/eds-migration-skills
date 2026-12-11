@@ -5,18 +5,23 @@
 // project's .migration/ files and code, and fetches each image once, the way preview would.
 //
 // usage: node check.mjs [--org o --site s] [--path <folder>]... [--pages <file|list>]
-//          [--exclude <folder>]... [--from <dir>] [--ref origin/main] [--out <report.md>]
+//          [--exclude <folder>]... [--from <dir> [--offline]] [--ref origin/main] [--out <report.md>]
+//          [--help]
 //   the site: --org/--site, else .migration/project.json or fstab.yaml in the current folder
 //   default scope: every document but drafts/, the block library's folder (from libraryUrl) and
 //     folders that start with "."; --path: only documents under these folders or with these paths;
 //     --pages: only these pages, from a file or a comma-separated list (our paths, DA document
-//     paths, or legacy URLs); --exclude: skip more folders. Write paths without a leading slash
-//     (Git Bash rewrites /x into a Windows path), or set MSYS_NO_PATHCONV=1.
-//   --from: read the documents from a local folder of import HTML instead of DA; no image is
-//     fetched, and the pages that exist are the folder's, plus DA's when signed in
+//     paths, or legacy URLs). drafts/ and the library are read when the scope asks for something
+//     in them. --exclude: leave these folders out of the check; their pages still count as pages
+//     that exist. Write paths without a leading slash (Git Bash rewrites /x into a Windows path),
+//     or set MSYS_NO_PATHCONV=1.
+//   --from: read the documents from a local folder of import HTML instead of DA: its
+//     <path>.plain.html files (Adobe's page-import), else every .html file. No image is fetched,
+//     and the pages that exist are the folder's, plus DA's when signed in; --offline: not DA's
 //   --ref: the code whose blocks/ count (default origin/main, else the working tree)
-//   writes <out> (default ~/.import-lint/<org>-<site>/<time>/report.md) and its PDF beside it;
-//   exit code 0 when the check ran, findings or not; 1 when it couldn't
+//   --help: print these lines
+//   writes <out> (default ~/.import-lint/<org>-<site>/<local time>/report.md) and its PDF beside
+//   it; exit code 0 when the check ran, findings or not; 1 when it couldn't
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -26,7 +31,7 @@ import {
   DESKTOP_UA, isMain, parseArgs, pool, run,
 } from '../../shared/script/script.mjs';
 import { loadToken } from '../../shared/script/token.mjs';
-import { docFile, ourPathFor } from '../../shared/urls/urls.mjs';
+import { decodePath, docFile, ourPathFor } from '../../shared/urls/urls.mjs';
 import {
   MAX_IMAGES, NOT_BLOCKS, SECTIONS, classifyImage, classifyLink, group, pageOf, parseDocument, reportMarkdown,
 } from './lib/lint.mjs';
@@ -51,28 +56,39 @@ const folderArg = (v, flag) => {
   return p && !p.endsWith('/') && !/\.html$/i.test(p) ? `${p}/` : p;
 };
 
-// the documents of a local folder: "a/b.html" for each HTML file, the rest as files
+// The documents of a local folder of import HTML, as DA document paths ("a/b.html"), with the file
+// each is read from. Adobe's page-import saves a page as <path>.plain.html under the project: when
+// the folder has any, they're its only documents, so the project's head.html and 404.html and the
+// scrape in import-work/ aren't pages. Otherwise every .html file is one. The rest are files.
+// Folders that start with "." or are skipped, and node_modules, aren't read.
 function readFolder(dir, skip) {
-  const docs = [];
+  const html = [];
   const files = [];
   const walk = (abs, rel) => fs.readdirSync(abs, { withFileTypes: true }).forEach((d) => {
-    if (d.name.startsWith('.')) return;
+    if (d.name.startsWith('.') || d.name === 'node_modules') return;
     const r = rel ? `${rel}/${d.name}` : d.name;
     if (d.isDirectory()) {
       if (!skip.some((s) => `${r}/`.startsWith(s))) walk(path.join(abs, d.name), r);
-    } else if (/\.html$/i.test(d.name)) docs.push(r);
+    } else if (/\.html$/i.test(d.name)) html.push(r);
     else files.push(r);
   });
   walk(dir, '');
-  return { docs: docs.sort(), files: files.sort() };
+  const plain = html.filter((f) => /\.plain\.html$/i.test(f));
+  const read = new Map((plain.length ? plain : html).map((f) => [f.replace(/\.plain\.html$/i, '.html'), f]));
+  return { docs: [...read.keys()].sort(), files: files.sort(), read };
 }
 
 // DA document paths for --pages: our paths, DA paths or URLs (this site's hosts, legacy URLs)
 function pagesArg(entries, ctx) {
   return entries.map((e) => {
     if (/^https?:\/\//i.test(e)) {
-      const u = new URL(e);
-      if (ctx.org && siteHost(u.host, ctx)) return docFile(decodeURI(u.pathname)).slice(1);
+      let u;
+      try {
+        u = new URL(e);
+      } catch (err) {
+        return { unknown: e };
+      }
+      if (ctx.org && siteHost(u.host, ctx)) return docFile(decodePath(u.pathname)).slice(1);
       const legacy = ourPathFor(u.href, ctx);
       return legacy ? docFile(legacy.path).slice(1) : { unknown: e };
     }
@@ -112,6 +128,9 @@ export async function probeImage(target, { da, org, site }) {
     if (svg && size > SVG_MAX) return `an SVG of ${Math.ceil(size / 1024)} KB: preview refuses SVGs over 40 KB`;
     if (size > IMAGE_MAX) return `${(size / 1048576).toFixed(1)} MB: preview refuses images over 20 MB`;
     return null;
+  } catch (e) {
+    // the body stopped part-way, too slow or cut off: preview wouldn't get it either
+    return `stopped loading part-way (${e.name === 'TimeoutError' ? 'too slow: preview gives each image about 5 s' : e.cause?.code || e.message})`;
   } finally {
     await r.body?.cancel().catch(() => {});
   }
@@ -123,27 +142,40 @@ export function renderPdf(markdownFile) {
   return out.stdout.trim();
 }
 
-const stamp = () => new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+// local time, for the report's date and its folder (an ISO string is UTC, a day off in the evening)
+const pad = (n) => String(n).padStart(2, '0');
+export const localStamp = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
 
 export async function audit(opts = {}) {
   const started = Date.now();
   const cwd = opts.cwd || process.cwd();
   const log = opts.log || console.log;
+  if (opts.out && !/\.md$/i.test(opts.out)) throw new Error('--out must end in .md: the PDF goes beside it');
   const from = opts.from ? path.resolve(cwd, opts.from) : null;
   if (from && !(fs.existsSync(from) && fs.statSync(from).isDirectory())) throw new Error(`--from ${opts.from}: no such folder`);
+  // the folder as the report names it: from where the check ran, never this machine's own path
+  const fromLabel = from && (path.relative(cwd, from).split(path.sep).join('/') || path.basename(from));
   const site = detectSite(opts, cwd);
   if (!from && !site) throw new Error('Which site? Run this from the project\'s repository (its .migration/project.json or fstab.yaml names the site), or pass --org and --site.');
   const token = opts.token !== undefined ? opts.token : loadToken({ optional: Boolean(from) });
   const da = token && site ? daClient(token, opts.daOptions) : null;
 
   const paths = list(opts.path).map((p) => folderArg(p, '--path'));
-  const skip = ['drafts/', site?.library || 'docs/library/', ...list(opts.exclude).map((p) => folderArg(p, '--exclude'))]
-    .filter((s, i, all) => s && all.indexOf(s) === i)
-    .filter((s) => !paths.some((p) => p.startsWith(s) || s.startsWith(p)));
+  const excludes = list(opts.exclude).map((p) => folderArg(p, '--exclude'));
   const legacy = legacyMap(cwd);
   const ctx = {
     org: site?.org, site: site?.site, sources: legacy.sources, renamed: legacy.renamed, own: legacy.own,
   };
+  // the pages asked for, before anything is read, so that one in drafts/ can be asked for
+  const wanted = opts.pages === undefined ? null
+    : pagesArg(list(opts.pages).flatMap((e) => (fs.existsSync(path.resolve(cwd, e)) && fs.statSync(path.resolve(cwd, e)).isFile()
+      ? fs.readFileSync(path.resolve(cwd, e), 'utf8').split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+      : [e])), ctx);
+  const asked = [...paths, ...(wanted || []).filter((w) => typeof w === 'string')];
+  // drafts/ and the block library aren't the site's pages: they're neither read nor counted as
+  // pages that exist, unless the scope asks for something in them
+  const skip = ['drafts/', site?.library || 'docs/library/']
+    .filter((s, i, all) => all.indexOf(s) === i && !asked.some((p) => p.startsWith(s)));
 
   // what exists: DA's tree, or the folder's (and DA's when signed in)
   const local = from ? readFolder(from, skip) : null;
@@ -168,7 +200,7 @@ export async function audit(opts = {}) {
   ctx.redirects = new Set();
   if (from && fs.existsSync(path.join(from, sheet))) {
     ctx.redirects = redirectSources(fs.readFileSync(path.join(from, sheet), 'utf8'));
-    sheetNote = `${sheet} in ${opts.from}`;
+    sheetNote = `${sheet} in ${fromLabel}`;
   } else if (remote) {
     try {
       const r = await da.get(`${DA}/source/${site.org}/${site.site}/${sheet.split('/').map(encodeURIComponent).join('/')}`);
@@ -191,19 +223,18 @@ export async function audit(opts = {}) {
 
   let checked = universe;
   const notes = [];
-  if (opts.pages !== undefined) {
-    const wanted = pagesArg(list(opts.pages).flatMap((e) => (fs.existsSync(path.resolve(cwd, e)) && fs.statSync(path.resolve(cwd, e)).isFile()
-      ? fs.readFileSync(path.resolve(cwd, e), 'utf8').split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
-      : [e])), ctx);
+  const under = (d, prefixes) => prefixes.some((p) => (p.endsWith('/') ? d.startsWith(p) : d === p));
+  if (wanted) {
     const unknown = wanted.filter((w) => typeof w !== 'string');
     const missing = wanted.filter((w) => typeof w === 'string' && !universe.includes(w));
     checked = universe.filter((d) => wanted.includes(d));
     if (unknown.length) notes.push(`Not this site's URLs, so not checked: ${unknown.map((u) => u.unknown).join(', ')}.`);
     if (missing.length) notes.push(`No document for ${missing.length} of the pages asked for: ${missing.slice(0, 10).map((m) => pageOf(m)).join(', ')}${missing.length > 10 ? ', ...' : ''}.`);
   } else if (paths.length) {
-    checked = universe.filter((d) => paths.some((p) => (p.endsWith('/') ? d.startsWith(p) : d === p)));
+    checked = universe.filter((d) => under(d, paths));
   }
-  if (!checked.length) throw new Error(`No documents to check${paths.length ? ` under ${paths.join(', ')}` : ''}${opts.pages !== undefined ? ' among the pages asked for' : ''}.`);
+  checked = checked.filter((d) => !under(d, excludes));
+  if (!checked.length) throw new Error(`No documents to check${paths.length ? ` under ${paths.join(', ')}` : ''}${wanted ? ' among the pages asked for' : ''}${excludes.length ? ` outside ${excludes.join(', ')}` : ''}.`);
 
   const blocks = codeBlocks(cwd, opts.ref || 'origin/main');
   const findings = [];
@@ -212,7 +243,7 @@ export async function audit(opts = {}) {
   const toProbe = new Map(); // url -> { target, uses: [{ page, legacy }] }
   for (const file of checked) {
     // eslint-disable-next-line no-await-in-loop
-    const html = localDocs.has(file) ? fs.readFileSync(path.join(from, file), 'utf8') : await da.source(site.org, site.site, file);
+    const html = localDocs.has(file) ? fs.readFileSync(path.join(from, local.read.get(file)), 'utf8') : await da.source(site.org, site.site, file);
     const doc = parseDocument(html);
     doc.links.forEach((l) => {
       const f = classifyLink(l.href, file, ctx);
@@ -247,12 +278,13 @@ export async function audit(opts = {}) {
     else if (e.target.verdict === 'legacy') findings.push({ type: 'legacy-asset', page: u.page, value: u.src });
   }));
 
-  const scope = opts.pages !== undefined ? `${checked.length} pages asked for`
-    : paths.length ? `under ${paths.map((p) => `/${p}`).join(', ')}` : 'the whole site';
-  notes.push(
-    from ? `Read from ${from}${remote ? `; existing pages also from DA ${site.org}/${site.site}` : `; pages outside it count as not in DA${daNote}`}. Images weren't fetched.`
+  const slash = (prefixes) => prefixes.map((p) => `/${p}`).join(', ');
+  const scope = `${wanted ? `${checked.length} pages asked for` : paths.length ? `under ${slash(paths)}` : 'the whole site'}${excludes.length ? `, without ${slash(excludes)}` : ''}`;
+  notes.push(...[
+    from ? `Read from ${fromLabel}${remote ? `; existing pages also from DA ${site.org}/${site.site}` : `; pages outside it count as not in DA${daNote}`}. Images weren't fetched.`
       : `Read from Document Authoring, ${site.org}/${site.site}. ${toProbe.size} images fetched once each, as preview would (5 s each).`,
-    `Skipped: ${skip.map((s) => `/${s}`).join(', ')}, and folders that start with ".".`,
+    skip.length ? `Skipped: ${slash(skip)}, and folders that start with ".".` : 'Skipped: folders that start with ".".',
+    excludes.length ? `Left out with --exclude: ${slash(excludes)}. Links to their pages still count as links to pages that exist.` : null,
     blocks ? `Blocks checked against ${blocks.from}.` : 'Blocks not checked: no blocks/ folder here.',
     legacy.file ? `Legacy origins from ${legacy.file}: ${legacy.sources.map((s) => s.origin).join(', ') || 'none'}${legacy.renamed.size ? `, with ${legacy.renamed.size} renamed URLs` : ''}.` : 'No .migration/redirects.config.json, so links to the legacy site count as external.',
     sheetNote ? (() => {
@@ -261,17 +293,14 @@ export async function audit(opts = {}) {
       return `Redirects from ${sheetNote} (${s(ctx.redirects.size, 'row', 'rows')}): ${s(redirected.length, 'link', 'links')} to ${s(paths, 'path that isn\'t', 'paths that aren\'t')} in DA ${paths === 1 ? 'has' : 'have'} a row, so ${redirected.length === 1 ? 'it redirects and isn\'t' : 'they redirect and aren\'t'} listed.`;
     })() : `No redirects sheet found (/${sheet}), so every link to a page that isn't in DA is listed.`,
     'Not checked here: external links (link-rot-scanner, after publishing), alt text quality (image-seo, the kit\'s axe check), rendered pages (the kit\'s smoke check).',
-  );
-  // the report's date is the local one (an ISO string is UTC, a day off in the evening)
-  const now = new Date();
-  const generated = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  ].filter(Boolean));
+  const now = localStamp();
   const report = reportMarkdown({
-    org: site?.org, site: site?.site, from, scope, checked: checked.length, generated, notes, findings, blocksUsed,
+    org: site?.org, site: site?.site, from: fromLabel, scope, checked: checked.length, generated: now.slice(0, 10), notes, findings, blocksUsed,
     withFindings: new Set(findings.map((f) => f.page)).size,
   });
   const out = opts.out ? path.resolve(cwd, opts.out)
-    : path.join(os.homedir(), '.import-lint', site ? `${site.org}-${site.site}` : `local-${path.basename(from)}`, stamp(), 'report.md');
-  if (!/\.md$/i.test(out)) throw new Error('--out must end in .md: the PDF goes beside it');
+    : path.join(os.homedir(), '.import-lint', site ? `${site.org}-${site.site}` : `local-${path.basename(from)}`, now, 'report.md');
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, report);
   let pdf = null;

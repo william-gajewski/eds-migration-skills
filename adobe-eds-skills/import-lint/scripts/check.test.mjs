@@ -9,7 +9,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { findTools } from '../../shared/pdf/render.mjs';
-import { audit, renderPdf } from './check.mjs';
+import { audit, localStamp, renderPdf } from './check.mjs';
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check.mjs');
 const DA = 'https://admin.da.live';
@@ -43,7 +43,8 @@ function withFetch(answer, fn) {
     const r = await answer(url, init);
     if (r instanceof Error) throw r;
     const res = r || { status: 404 };
-    return new Response(res.body === undefined ? null : typeof res.body === 'string' ? res.body : JSON.stringify(res.body), {
+    const body = res.body === undefined ? null : typeof res.body === 'string' || res.body instanceof ReadableStream ? res.body : JSON.stringify(res.body);
+    return new Response(body, {
       status: res.status ?? 200, headers: res.headers ?? {},
     });
   };
@@ -61,7 +62,7 @@ const page = (body) => `<body><header></header><main>${body}</main><footer></foo
 const sources = {
   'index.html': page(`<div><div class="hero"><div><div><picture><img src="https://content.da.live/acme/www/.index/good.png" alt="Good"></picture></div></div></div>
     <p><a href="/about">fine</a> <a href="https://www.legacy.example/products/widget">full URL</a> <a href="/About">legacy way</a> <a href="/gone">gone</a> <a href="https://www.youtube.com/watch?v=1">external</a> <a href="/media/brochure.pdf">pdf</a> <a href="/redirected">has a row</a> <a href="/redirected.html">no row for this path</a></p>
-    <p><img src="https://content.da.live/acme/www/.index/missing.png"><img src="https://img.example/page.png"><img src="https://img.example/slow.png" alt=""><img src="https://img.example/big.svg" alt=""><img src="https://www.legacy.example/img/logo.png" alt="Logo"><img src="/local.png" alt="Local"></p>
+    <p><img src="https://content.da.live/acme/www/.index/missing.png"><img src="https://img.example/page.png"><img src="https://img.example/slow.png" alt=""><img src="https://img.example/big.svg" alt=""><img src="https://img.example/stalls.svg" alt=""><img src="https://www.legacy.example/img/logo.png" alt="Logo"><img src="/local.png" alt="Local"></p>
     <div class="promo"><div><div>Sale</div></div></div></div>
     <div><div class="metadata"><div><div><p>Image</p></div><div><img src="https://content.da.live/acme/www/.index/good.png"></div></div></div></div>`),
   'about.html': page('<div><p><a href="/products/">products</a></p><p><img src="https://www.legacy.example/img/logo.png" alt="Logo"></p></div>'),
@@ -91,6 +92,8 @@ function site(url, init) {
   if (url === 'https://img.example/page.png') return { body: '<html>sign in</html>', headers: { 'content-type': 'text/html; charset=utf-8' } };
   if (url === 'https://img.example/slow.png') return timeout();
   if (url === 'https://img.example/big.svg') return { body: '<svg/>', headers: { 'content-type': 'image/svg+xml', 'content-length': '51200' } };
+  // an SVG sent without a length whose body stalls: read to measure it, it times out part-way
+  if (url === 'https://img.example/stalls.svg') return { body: new ReadableStream({ pull(c) { c.error(timeout()); } }), headers: { 'content-type': 'image/svg+xml' } };
   if (url === 'https://www.legacy.example/img/logo.png') return { body: 'png', headers: { 'content-type': 'image/png' } };
   return { status: 404 };
 }
@@ -109,6 +112,7 @@ test('a whole-site check: links, images fetched once each, blocks on origin/main
         'index.html https://img.example/big.svg | an SVG of 50 KB: preview refuses SVGs over 40 KB',
         'index.html https://img.example/page.png | answers with text/html, not an image',
         'index.html https://img.example/slow.png | no answer within 5 s (preview gives each image about 5 s)',
+        'index.html https://img.example/stalls.svg | stopped loading part-way (too slow: preview gives each image about 5 s)',
       ]);
       assert.deepEqual(of('legacy-asset'), ['about.html https://www.legacy.example/img/logo.png', 'index.html https://www.legacy.example/img/logo.png']);
       assert.deepEqual(of('link-relative'), [
@@ -151,6 +155,53 @@ test('a batch: --path checks only that folder, against every page that exists', 
   }
 });
 
+test('scope: --exclude inside a --path batch, a draft asked for by name, and --pages URLs that don\'t parse', async () => {
+  const { dir } = project();
+  const extra = {
+    [`${DA}/list/acme/www/products`]: { body: [...lists.products, { name: 'archive' }] },
+    [`${DA}/list/acme/www/products/archive`]: { body: [{ name: 'old', ext: 'html' }] },
+    [`${DA}/list/acme/www/drafts`]: { body: [{ name: 'try', ext: 'html' }] },
+    [`${DA}/source/acme/www/products/index.html`]: { body: page('<div><p><a href="/products/archive/old">archive</a> <a href="widget">widget</a></p></div>') },
+    [`${DA}/source/acme/www/products/archive/old.html`]: { body: page('<div><p><a href="/gone-from-the-archive">x</a></p></div>') },
+    [`${DA}/source/acme/www/drafts/try.html`]: { body: page('<div><p><a href="/about">about</a></p></div>') },
+  };
+  try {
+    await withFetch((url, init) => extra[url] || site(url, init), async (calls) => {
+      const r = await audit({ cwd: dir, token: 'test-token', path: ['products'], exclude: ['products/archive'], out: path.join(dir, 'e.md'), log: quiet, renderPdf: noPdf });
+      assert.deepEqual(r.checked, ['products/index.html', 'products/widget.html'], 'the folder excluded inside the batch is left out');
+      assert.equal(r.findings.filter((f) => f.type === 'not-in-da').length, 0, 'its pages still exist for the links to them');
+      assert.match(fs.readFileSync(r.reportPath, 'utf8'), /Left out with --exclude: \/products\/archive\/\./);
+      assert.equal(calls.filter((c) => c.url.endsWith('/list/acme/www/drafts')).length, 0, 'drafts/ isn\'t read for a batch elsewhere');
+
+      const d = await audit({
+        cwd: dir, token: 'test-token', pages: ['drafts/try', 'https://main--www--acme.aem.page/products/%E0%A4%A', 'https://'], out: path.join(dir, 'd.md'), log: quiet, renderPdf: noPdf,
+      });
+      assert.deepEqual(d.checked, ['drafts/try.html'], 'a page in drafts/ asked for by name');
+      const md = fs.readFileSync(d.reportPath, 'utf8');
+      assert.match(md, /Not this site's URLs, so not checked: https:\/\/\./);
+      assert.match(md, /No document for 1 of the pages asked for: \/products\/%E0%A4%A\./);
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('--out has to end in .md, and that\'s checked before anything is read', async () => {
+  const { dir } = project();
+  try {
+    await withFetch(site, async (calls) => {
+      await assert.rejects(audit({ cwd: dir, token: 'test-token', out: path.join(dir, 'report.txt'), log: quiet, renderPdf: noPdf }), /--out must end in \.md/);
+      assert.equal(calls.length, 0);
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the report\'s date and folder are in local time', () => {
+  assert.equal(localStamp(new Date(2026, 11, 10, 21, 3, 5)), '2026-12-10T21-03-05');
+});
+
 test('--from reads a local folder and fetches nothing', async () => {
   const { dir } = project();
   const from = path.join(dir, 'import-work');
@@ -167,8 +218,9 @@ test('--from reads a local folder and fetches nothing', async () => {
       ]);
       assert.deepEqual(r.redirected.map((f) => f.value), ['/old-page'], 'the folder\'s own redirects sheet, lower-case headers too');
       const md = fs.readFileSync(r.reportPath, 'utf8');
-      assert.match(md, /pages outside it count as not in DA\. Images weren't fetched/);
+      assert.match(md, /Read from import-work; pages outside it count as not in DA\. Images weren't fetched/);
       assert.match(md, /Redirects from redirects\.json in import-work \(1 row\)/);
+      assert.ok(!md.includes(dir), 'the report names the folder, not this machine\'s path to it');
     });
     // signed in, but this account can't read the site: the folder is still checked
     await withFetch(() => ({ status: 403 }), async (calls) => {
@@ -176,6 +228,34 @@ test('--from reads a local folder and fetches nothing', async () => {
       assert.equal(calls.length, 1);
       assert.equal(r.findings.length, 3);
       assert.match(fs.readFileSync(r.reportPath, 'utf8'), /not in DA \(DA couldn't be read: Document Authoring refused/);
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('--from . reads page-import\'s <path>.plain.html files as the pages, and no other HTML', async () => {
+  const { dir } = project();
+  const put = (f, body) => {
+    fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+    fs.writeFileSync(path.join(dir, f), body);
+  };
+  // the project's own HTML, page-import's scrape and a package's files: none of them are pages
+  put('head.html', '<meta name="viewport" content="width=device-width, initial-scale=1"><script src="/scripts/aem.js" type="module"></script>');
+  put('404.html', '<html><body><main><div><p><a href="/help-404">help</a></p></div></main></body></html>');
+  put('import-work/cleaned.html', '<html><body><main><div><p><a href="/scraped-only">scraped</a><img src="./images/scraped.png"></p></div></main></body></html>');
+  put('node_modules/pkg/index.html', '<a href="/from-a-package">x</a>');
+  put('index.plain.html', page('<div><p><a href="/products/">products</a></p></div>'));
+  put('products/index.plain.html', page('<div><p><a href="/products/widget">widget</a> <a href="/">home</a></p></div>'));
+  put('products/widget.plain.html', page('<div><p><a href="/products/">back</a> <a href="/gone">gone</a></p></div>'));
+  try {
+    await withFetch(() => { throw new Error('no request expected'); }, async () => {
+      const r = await audit({ cwd: dir, token: null, from: '.', out: path.join(dir, 'qa', 'r.md'), log: quiet, renderPdf: noPdf });
+      assert.deepEqual(r.checked, ['index.html', 'products/index.html', 'products/widget.html']);
+      assert.deepEqual(r.findings.map((f) => `${f.page} ${f.type} ${f.value}`), ['products/widget.html not-in-da /gone'], 'links between the imported pages are fine');
+      const md = fs.readFileSync(r.reportPath, 'utf8');
+      assert.match(md, /\(https:\/\/da\.live\/edit#\/acme\/www\/products\/widget\)/);
+      assert.doesNotMatch(md, /\.plain/);
     });
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

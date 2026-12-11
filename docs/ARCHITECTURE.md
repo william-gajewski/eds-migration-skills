@@ -96,7 +96,7 @@ token that expires within two minutes is passed over. No script prints one.
 |:--|:--|:--|
 | `admin.da.live` (`list`, `source`, `versionlist`, `versionsource`, `config`) | DA documents, files and sheets: list, read, back up, upload, history; the DA config | import-lint, safe-publish, legacy-redirects, project-outtake |
 | `admin.hlx.page` (`status`, `preview`, `live`, `index`, `log`, `config`) | what preview and live serve, previewing and publishing, re-indexing, the audit log, the site's configuration | safe-publish, legacy-redirects, progress-report, project-outtake |
-| `*.aem.page`, `*.aem.live` (pages, `.plain.html`, `query-index.json`, sheets) | the rendered site, its links and published pages | every skill but project-intake and import-lint |
+| `*.aem.page`, `*.aem.live` (pages, `.plain.html`, `query-index.json`, sheets) | the rendered site, its links and published pages | every skill but project-intake, team-availability and import-lint |
 | the legacy site | pages, sitemaps, CSS, whether a legacy URL still answers | project-intake, source-parity, legacy-redirects |
 | any image host a document names | whether preview could take the image: image bytes within 5 s, an SVG under 40 KB | import-lint |
 | PageSpeed Insights, or Lighthouse 12 run locally | lab scores | project-outtake, the kit's Lighthouse check |
@@ -120,11 +120,11 @@ Every request names itself with `DESKTOP_UA` or `MOBILE_UA` except those to Jira
   `import-work/`, `drafts/`, `content/` (a local mirror of DA, for preview only),
   `test/checks/results/`, `.env`, and rendered PDFs' page images.
 - Outside the repository: `~/.safe-publish/`, `~/.legacy-redirects/` and `~/.import-lint/`
-  (backups, builds and reports, per site), the system temp folder (progress-report's activity, Lighthouse scratch
-  files). Windows deletes temp files after about six days, so nothing that has to last goes there.
-  The intake folder next to the clone (`<projects>/<client>/intake/`), where migration-kickoff has
-  project-intake write the plan, and team-availability writes its note and the check's input:
-  they name people and their absences, so they never go in the repository.
+  (backups, builds and reports, per site), the system temp folder (progress-report's activity,
+  Lighthouse scratch files). Windows deletes temp files after about six days, so nothing that has
+  to last goes there. The intake folder next to the clone (`<projects>/<client>/intake/`), where
+  migration-kickoff has project-intake write the plan, and team-availability writes its note and
+  the check's input: they name people and their absences, so they never go in the repository.
 
 ## Tests
 
@@ -140,9 +140,8 @@ Every request names itself with `DESKTOP_UA` or `MOBILE_UA` except those to Jira
   pages (review-rounds), planned offline with no Jira writes, fictional intake plans with
   their rosters (team-availability): three checked by hand in a case without Bash, which
   `claude plugin eval` can run on Windows, and one across a clock change with the script and the
-  PDF, and a products batch of import HTML checked offline before upload (import-lint). Cases
-  that ran against a client's site
-  are kept outside the repository.
+  PDF, and a products batch as page-import leaves it, checked offline before upload
+  (import-lint). Cases that ran against a client's site are kept outside the repository.
 - `team-availability/scripts/check.test.mjs` has no stand-ins: its time zones and clock changes
   come from Node's own Intl data.
 

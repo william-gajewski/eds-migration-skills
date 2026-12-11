@@ -136,18 +136,18 @@ claude plugin install adobe-eds-skills@wgajewski-skills
   version). The plugin folder's check also lists what a submission to the public plugin directory
   would need (a LICENSE, an icon); that doesn't apply here and doesn't change the result.
 - `project-intake`, `project-outtake`, `progress-report`, `legacy-redirects`, `source-parity`,
-  `review-rounds`, `team-availability` and `import-lint` have test cases in their `evals/` folders, in the format
-  `claude plugin eval` reads: a fictional client's email, a handover of a public site, a fictional
-  project's week (a script builds its git history in a throwaway repository; its audit log is an
-  export, and aem.live's own site stands in for its pages), a fictional site's renamed URLs
-  (offline), aem.live's own pages compared across its two hosts, a made-up client's review round
-  and closed tickets about aem.live's pages (planned offline: no case writes to Jira, and no case
-  has Jira settings, so none can send a sign-in), fictional intake plans with their rosters
-  (three checked by hand, without Bash, and one across a clock change with the script and the
-  PDF), and a products batch of import HTML checked before upload (import-lint, offline). The
-  other test cases ran against a client's
-  live site, so they're kept outside the repository. Keep eval workspaces (outputs, grading) outside it too; `*-workspace/` and
-  `evals/results/` folders are ignored.
+  `review-rounds`, `team-availability` and `import-lint` have test cases in their `evals/`
+  folders, in the format `claude plugin eval` reads: a fictional client's email, a handover of a
+  public site, a fictional project's week (a script builds its git history in a throwaway
+  repository; its audit log is an export, and aem.live's own site stands in for its pages), a
+  fictional site's renamed URLs (offline), aem.live's own pages compared across its two hosts, a
+  made-up client's review round and closed tickets about aem.live's pages (planned offline: no
+  case writes to Jira, and no case has Jira settings, so none can send a sign-in), fictional
+  intake plans with their rosters (three checked by hand, without Bash, and one across a clock
+  change with the script and the PDF), and a products batch as page-import leaves it, checked
+  before upload (import-lint, offline). The other test cases ran against a client's live site, so
+  they're kept outside the repository. Keep eval workspaces (outputs, grading) outside it too;
+  `*-workspace/` and `evals/results/` folders are ignored.
 - Every case but team-availability's `staffing-availability-check` grants Bash, and
   `claude plugin eval` refuses that on Windows (Claude Code 2.1.318: "the Windows sandbox is not
   active on this session"). Run the suite on macOS or Linux, or run a case by hand and grade it
