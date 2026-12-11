@@ -2,9 +2,9 @@
 
 The client documents of project-intake (the work plan), progress-report (the progress reports),
 project-outtake (the handover) and review-rounds (the reply to a review round) are rendered here,
-and so is team-availability's internal note. Each of those skills has a
-`scripts/render-pdf.mjs` that calls `render.mjs`, so their commands didn't change. This folder has
-no SKILL.md, so it isn't a skill.
+and so are team-availability's internal note and import-lint's author report. Each of those skills
+has a `scripts/render-pdf.mjs` that calls `render.mjs`, so their commands didn't change. This folder
+has no SKILL.md, so it isn't a skill.
 
 | File | What it is |
 |:--|:--|

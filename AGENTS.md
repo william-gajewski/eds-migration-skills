@@ -10,8 +10,8 @@ the skills, their scripts and the shared code fit together: [docs/ARCHITECTURE.m
   plugin, `adobe-eds-skills/`: skills for migrating a site to AEM Edge Delivery Services with
   Document Authoring (da.live).
 - The skills, in the order a project uses them: `migration-kickoff`, `project-intake`,
-  `team-availability`, `source-parity`, `safe-publish`, `legacy-redirects`, `review-rounds`,
-  `progress-report`, `project-outtake`.
+  `team-availability`, `source-parity`, `import-lint`, `safe-publish`, `legacy-redirects`,
+  `review-rounds`, `progress-report`, `project-outtake`.
 - `plugin.json` sets no `version`, so every commit on `main` is a release. Teammates with
   auto-update get it within a session or two. Work on a branch, and merge only what's ready.
 

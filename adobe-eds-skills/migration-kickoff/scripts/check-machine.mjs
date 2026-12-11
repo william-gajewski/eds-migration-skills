@@ -116,7 +116,7 @@ const typst = works('typst') || dirs(pkgs).filter((d) => /Typst\.Typst/i.test(d)
   .flatMap((d) => dirs(path.join(pkgs, d)).map((s) => path.join(pkgs, d, s, 'typst.exe')))
   .find((p) => fs.existsSync(p) && works(p));
 const offPath = (found, cmd) => (found && found !== cmd ? ' (not on this shell\'s PATH; open a new terminal. The PDF scripts find it anyway)' : '');
-const PDF_SKILLS = 'project-intake, team-availability, progress-report, project-outtake and review-rounds';
+const PDF_SKILLS = 'project-intake, team-availability, import-lint, progress-report, project-outtake and review-rounds';
 const noPdf = `${PDF_SKILLS} then write Markdown only, no PDF`;
 if (pandoc) add('ok', `pandoc${offPath(pandoc, 'pandoc')}`);
 else add('warn', 'pandoc not found', noPdf, pick('winget install JohnMacFarlane.Pandoc', 'brew install pandoc'));

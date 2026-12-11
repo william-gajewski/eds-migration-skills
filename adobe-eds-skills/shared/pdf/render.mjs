@@ -1,6 +1,7 @@
-// The PDF renderer of the migration skills' client documents: project-intake's work plan,
-// progress-report's reports and project-outtake's handover. Each of those skills has a
-// scripts/render-pdf.mjs that calls cli() here, so their commands stay as they were.
+// The PDF renderer of the migration skills' documents: project-intake's work plan,
+// progress-report's reports, project-outtake's handover, review-rounds' reply to a review round,
+// team-availability's internal note and import-lint's author report. Each of those skills runs it
+// through its own scripts/render-pdf.mjs, which calls cli() here (see README.md).
 //
 // pandoc reads the Markdown into its JSON form, escapeMarkers() fixes what pandoc's typst writer
 // would leave for typst to misread, and pandoc turns that into typst with template.typ, in a
