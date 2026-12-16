@@ -34,7 +34,7 @@ const FONTS = path.join(HERE, 'fonts');
 const TEMPLATE = path.join(HERE, 'template.typ');
 const COLORS = ['primary', 'accent', 'text', 'muted', 'rule', 'tint'];
 // options that never take a value, so `--png report.md` keeps report.md as the file
-const FLAGS = ['no-contents', 'break-sections', 'png'];
+export const FLAGS = ['no-contents', 'break-sections', 'png'];
 const USAGE = 'usage: node render-pdf.mjs <file.md> [<file.pdf>] [--brand <name>] [--paper us-letter|a4] [--no-contents] [--break-sections] [--png]';
 const BS = String.fromCharCode(92);
 

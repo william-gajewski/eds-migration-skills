@@ -6,6 +6,12 @@ answer has two parts: what the platform can do, citing the platform documentatio
 has today, citing the facts (`facts.md`) or a check you ran. Never let the first stand in for the
 second.
 
+The answers go in the handover's appendix, or, when the questions come before the handover, in an
+answers-only document (both in `handover-template.md`). Each is at most 200 words of prose, plus one
+table where a comparison is the answer, plus its status lines. Put links on words in the answer;
+the URLs below are for you. Where the handover's main sections cover this site's detail (Lab
+scores, For authors, Next steps), point to them instead of repeating it.
+
 The platform documentation calls the authoring tool "Document Authoring" (da.live). Some newer pages and
 decks call the same tool "Experience Workspace". Use "Document Authoring (da.live)", and mention the
 other name once if the client used it.
@@ -35,7 +41,8 @@ yet (compare the facts' tag check with the old site).
 **Answer pattern:**
 
 - Lab scores measure a page in a standard simulated setup, and field data measures real visitors.
-  Give the measured lab numbers with how they were taken: tool, date, device, number of runs.
+  Point to the measured lab numbers in the handover's Lab scores, which say how they were taken:
+  tool, date, device, number of runs. In an answers-only document, the table goes in this answer.
 - What changes in production: the production CDN and domain, and any tags, consent and analytics
   added later. Third-party scripts are the usual cause of lost scores; the platform loads them
   late, three seconds after the page, to protect them.
@@ -47,7 +54,13 @@ yet (compare the facts' tag check with the old site).
 **Pitfalls:**
 
 - Don't promise 100.
-- Don't say a performance budget runs in CI unless the facts show it.
+- Don't say a performance budget runs in CI unless you've seen one that blocks a merge, and don't
+  say Lighthouse never runs on pull requests either. AEM Code Sync's `aem-psi-check` runs
+  PageSpeed Insights on the preview URLs in a pull request's description and reports the scores;
+  it blocks nothing unless `main` requires it (checked 2026-12-15). `facts.mjs` reads only the
+  workflow files, so look at a recent pull request's checks on GitHub
+  (`/repos/<owner>/<repo>/commits/<sha>/check-runs`). Where it's there, the next step is to require
+  a performance budget before a merge, not to add a check, here and in Next steps.
 - A low SEO score on an `aem.live` host is the `noindex` that host sends; say so rather than
   reporting it as a problem.
 - Report the median and say scores vary between runs.
@@ -78,7 +91,8 @@ tabs block exists and is styled.
 AEM as a Cloud Service authoring. https://www.aem.live/developer/ue-tutorial
 
 **Pitfalls:** list only blocks and styles that exist and work on their site. Name the ones that
-exist but aren't styled or used.
+exist but aren't styled or used. This site's own authoring features (regional content, tokens,
+sheets authors edit) are in the handover's For authors: point there.
 
 ## 3. Assets and reusable content
 
@@ -167,11 +181,14 @@ standard or repoless; the Config Service shows it.
   https://www.aem.live/docs/repoless).
 - Code goes from GitHub to the platform by the AEM Code Sync app on every push: no build step, and
   no Cloud Manager pipeline for this code.
-- CI is GitHub Actions the client owns. Say exactly what it runs today (often lint only), and what
-  could be added: tests, accessibility, performance checks.
+- CI is GitHub Actions the client owns. Say exactly what its workflows run today (often lint
+  only), what apps report on pull requests (AEM Code Sync's PageSpeed Insights check, for one),
+  what a merge requires (often nothing), and what could be added: tests, accessibility checks, a
+  required performance budget.
 
 **Pitfalls:** don't claim branch protection or required checks you haven't seen. The facts can't
-see GitHub settings, so say "not checked".
+see GitHub settings: read them from GitHub (the branch's protection and rulesets, a recent pull
+request's checks), or say "not checked".
 
 ## 7. Branches, releases and environments
 
@@ -216,7 +233,9 @@ production CDN and domain (the facts).
 - Going live needs a production domain on a CDN (https://www.aem.live/docs/cdn-guide,
   https://www.aem.live/docs/byo-cdn-setup), redirects for the old URLs, and a sitemap on the
   production host.
-- The go-live checklist: https://www.aem.live/docs/go-live-checklist
+- What this site still needs is in the handover's Next steps, under Before go-live: point there.
+  The platform's go-live checklist (https://www.aem.live/docs/go-live-checklist) covers the
+  generic steps; link its name, and list it in References.
 
 ## 10. Security and access
 

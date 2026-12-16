@@ -39,7 +39,7 @@ few outside it), so each one can also run alone.
 | `legacy-redirects` | `.migration/redirects.config.json`, `.migration/renamed.json`, the query index, pages, fragments, sheets, DA, the legacy site | the config and the renamed file in `.migration/`; builds, reports and backups in `~/.legacy-redirects/<org>-<site>/`; the redirects sheet in DA and preview, with `--apply` |
 | `review-rounds` | the client's feedback (an email, annotated PDFs, screenshots) in `review-rounds/round-NN/inputs/`, `PROJECT-LOG.md` (decisions), `.migration/project.json`, `.migration/jira.json`, `.migration/redirects.config.json` (legacy URLs), pages on preview and live, the live query index (pages using a block), Jira | per round in `review-rounds/round-NN/`: `items.json` and `fixes.json` (annotated), `items.md`, `plan.md`/`plan.json`, `reply.md` and its PDF, `summary.json`; `review-rounds/verify-<date>.md`; `.migration/jira.json` (setup); with `--apply`, the tickets, comments and reopenings in Jira and the record in `.migration/review-log.json` |
 | `progress-report` | git, the audit log, `PROGRESS.md`, `PROJECT-LOG.md`, `AGENTS.md` (day 1), `.migration/team.json`, earlier reports | `status-reports/<end date>.md` and its PDF; `PROGRESS.md` brought up to date; `activity.md` and `activity.json` in the system temp folder |
-| `project-outtake` | the repository, `PROJECT-LOG.md`, live, the site's configuration, Lighthouse, the client's questions | the handover in `project-guides/`, with `facts.mjs`'s `facts.json` and `facts.md` in `project-guides/handover-facts/` |
+| `project-outtake` | the repository, `PROJECT-LOG.md`, live, the site's configuration, Lighthouse, the client's questions and earlier answers documents | the handover in `project-guides/`, or an answers document (`<client>-answers-<date>.md`) for questions that come before it, with `facts.mjs`'s `facts.json` and `facts.md` in `project-guides/handover-facts/` |
 
 The files in the project that several skills share:
 
@@ -70,7 +70,7 @@ nothing from the plugin.
 | `shared/script/script.mjs` | `parseArgs`, `isMain`, `pool`, `run`, `DESKTOP_UA`, `MOBILE_UA` | every skill's scripts, some through their `scripts/lib/` |
 | `shared/script/token.mjs` | `loadToken`, `SIGN_IN`, `EXPIRY_MARGIN` | import-lint, legacy-redirects, safe-publish, progress-report, project-outtake, check-machine |
 | `shared/urls/urls.mjs` | the path the import gives a legacy URL, page paths, URL lists and tables in any format, our path for a legacy URL and back | legacy-redirects (`build`, `renamed`), source-parity (`seo`), review-rounds (our path for a page a comment names), import-lint (where a link goes, and how delivery would match it) |
-| `shared/pdf/render.mjs` | Markdown to PDF through pandoc and typst, with the brand kit; escapes list markers pandoc's typst writer leaves bare (`escapeMarkers`) | the `render-pdf.mjs` of project-intake, team-availability, import-lint, progress-report, project-outtake and review-rounds (each calls `cli()`); apply-starter and check-machine (brands) |
+| `shared/pdf/render.mjs` | Markdown to PDF through pandoc and typst, with the brand kit; escapes list markers pandoc's typst writer leaves bare (`escapeMarkers`) | the `render-pdf.mjs` of project-intake, team-availability, import-lint, progress-report, project-outtake and review-rounds (each calls `cli()`; project-outtake's also reads `FLAGS` to find the Markdown); apply-starter and check-machine (brands) |
 
 Each skill's `scripts/lib/` adds what only it needs: `legacy-redirects/scripts/lib/site.mjs` (the
 redirects config, rate-limited fetches, the site), `safe-publish/scripts/lib/eds.mjs` (the DA and
@@ -80,8 +80,10 @@ as a phone or a desktop) and `head.mjs` (what search engines read),
 Document Format) and `rounds.mjs` (rounds, items, the record, a page's blocks and the pages that
 use a block), `import-lint/scripts/lib/site.mjs` (the site, its legacy origins, the blocks on
 origin/main, a paced read-only DA client) and `lint.mjs` (a document's links, images and blocks,
-what each will do on Edge Delivery Services, and the report), and
-`migration-kickoff/scripts/lib/node-version.mjs` (the Node versions the tools need).
+what each will do on Edge Delivery Services, and the report),
+`project-outtake/scripts/lib/length.mjs` (the handover's length limits, which its `render-pdf.mjs`
+checks before rendering), and `migration-kickoff/scripts/lib/node-version.mjs` (the Node versions
+the tools need).
 `review-rounds/scripts/lib/testing.mjs` holds its tests' stand-ins.
 
 The sign-in token: `loadToken` takes `DA_TOKEN`, then the file `DA_TOKEN_FILE` names, then

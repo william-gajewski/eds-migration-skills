@@ -179,7 +179,7 @@ async function main() {
   add('Quality', 'ci', 'CI workflows', workflows.length ? 'in-place' : 'not-set-up', workflows.map((w) => w.name).join(', ') || 'none', '.github/workflows/');
   add('Quality', 'ci-lint', 'Linting in CI', /lint|eslint|stylelint/i.test(ciText) ? 'in-place' : 'not-set-up', null, '.github/workflows/');
   add('Quality', 'ci-tests', 'Automated tests in CI', /\b(npm (run )?test|playwright|jest|vitest|mocha|wtr)\b/i.test(ciText) ? 'in-place' : 'not-set-up', null, '.github/workflows/');
-  add('Quality', 'ci-performance', 'Performance budget (Lighthouse or PageSpeed) in CI', /lighthouse|pagespeed|\bpsi\b/i.test(ciText) ? 'in-place' : 'not-set-up', null, '.github/workflows/');
+  add('Quality', 'ci-performance', 'Performance budget (Lighthouse or PageSpeed) in the CI workflows', /lighthouse|pagespeed|\bpsi\b/i.test(ciText) ? 'in-place' : 'not-set-up', "workflow files only: checks that apps report on pull requests aren't read (AEM Code Sync runs PageSpeed Insights there)", '.github/workflows/');
   add('Quality', 'ci-a11y', 'Accessibility checks in CI', /axe|pa11y|accessibility/i.test(ciText) ? 'in-place' : 'not-set-up', null, '.github/workflows/');
   const pkg = (() => { try { return JSON.parse(read('package.json')); } catch (e) { return {}; } })();
   const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
