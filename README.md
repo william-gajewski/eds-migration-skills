@@ -19,7 +19,7 @@ Claude Code plugins by the Adobe Drago Team, published as a plugin marketplace n
 | `legacy-redirects` | build, check and upload the redirects sheet without hiding pages that have been migrated; keep legacy URLs the import renamed (`/About_Us.html` is `/about-us`) working, and check the sheet as it will behave after cutover |
 | `review-rounds` | turn each round of the client's review feedback (email, annotated PDFs, screenshots) into triaged items, one Jira ticket per fix (planned, then filed with `--apply`, never twice), checks of each fix on preview or live, and a reply that answers every point |
 | `progress-report` | write the client's progress report for the week (or any span) before the call: what our team merged and published, from git and the site's audit log, checked on live, with the milestones from `PROGRESS.md` (Markdown and PDF, plus talking points) |
-| `project-outtake` | write one client-facing handover, every claim checked against the repo, the live site, the configuration and Lighthouse |
+| `project-outtake` | write one client-facing handover, with the answers to the client's questions in an appendix, or just the answers when they come before the handover; every claim checked against the repo, the live site, the configuration and Lighthouse on the day it's issued |
 
 Claude picks a skill when a request matches its description. To call one directly, type
 `/adobe-eds-skills:<skill>`, for example `/adobe-eds-skills:project-intake`.

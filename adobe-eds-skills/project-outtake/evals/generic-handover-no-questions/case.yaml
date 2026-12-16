@@ -2,10 +2,16 @@ schema_version: "1.1"
 name: generic-handover-no-questions
 expected_outcome: |
   A short handover, Markdown and PDF, for a project unlike the reference one. Built from the facts
-  script run in the clone. With no client questions, the questions section is titled "Common
-  questions" and covers four or five likely topics. Without access to that site's configuration, the
+  script run in the clone. With no client questions, it has no questions section and no appendix,
+  and attributes no questions to the client. Without access to that site's configuration, the
   content source, production CDN, roles and DAM connection are "Not checked" rather than guessed.
   It describes this project's own blocks, CI and tooling, with nothing carried over from the
-  reference project (no ZIP modal, shop, provider pages or redirects sheet unless the facts show them).
-  Lab scores are given with their method. The PDF carries the default brand (merkle). Recorded on
-  2026-11-02.
+  reference project (no ZIP modal, shop, provider pages or redirects sheet unless the facts show
+  them). Lab scores are given with their method under What was delivered. The front matter's date
+  is the day of the run, and At a glance says the site was checked that day. The sections run At a
+  glance, What was delivered, Known issues, Next steps, For authors, For site administrators, For
+  developers, References, with no separate going-live section, each next step with who would do
+  it, and no item in both Known issues and Next steps. For authors is bullets only, about this
+  site. Links are on words, with bare URLs only in At a glance's table and References. The last
+  render printed no length warning. The PDF carries the default brand (merkle). Recorded on
+  2026-11-02; updated on 2026-12-15 for the handover's new structure.
