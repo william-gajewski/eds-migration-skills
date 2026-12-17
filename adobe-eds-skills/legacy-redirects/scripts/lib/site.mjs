@@ -1,7 +1,9 @@
 // Shared helpers for legacy-redirects: the site and its redirects config, rate-limited fetches and
-// path handling, plus the plumbing in shared/script/ (arguments, the sign-in token, a pool).
+// path handling, plus the plumbing in shared/script/ (arguments, the sign-in token, a pool, the
+// paced fetch).
 import fs from 'node:fs';
 import path from 'node:path';
+import { limiter, sleep } from '../../../shared/script/fetch.mjs';
 import { DESKTOP_UA, parseArgs as parse } from '../../../shared/script/script.mjs';
 import { readRenamed } from '../../../shared/urls/urls.mjs';
 
@@ -79,27 +81,11 @@ export const rowsOf = (j) => {
   return Array.isArray(rows) ? rows : [];
 };
 
-export const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+export { sleep };
 
 // The admin API allows 10 requests a second per project, aem.live and aem.page 200 a second from
-// one IP per host (https://www.aem.live/docs/limits); beyond that they answer 429 (the admin API
-// with x-retry-after, in seconds). Space the calls out, and on a 429 wait and try again.
-function limiter(rate, tries = 5) {
-  let slot = 0;
-  return async (url, init = {}) => {
-    for (let attempt = 1; ; attempt += 1) {
-      const now = Date.now();
-      const at = Math.max(now, slot);
-      slot = at + 1000 / rate;
-      if (at > now) await sleep(at - now);
-      const res = await fetch(url, init);
-      if (res.status !== 429 || attempt >= tries) return res;
-      if (res.body?.cancel) res.body.cancel();
-      const wait = Number(res.headers.get('x-retry-after') || res.headers.get('retry-after')) || 2 ** attempt;
-      await sleep(Math.min(wait, 90) * 1000 + 250);
-    }
-  };
-}
+// one IP per host: shared/script/fetch.mjs spaces the calls out and waits out a 429 (or a 503 that
+// says 429). One schedule for the admin API, one for the site's hosts.
 export const adminFetch = limiter(8);
 export const siteFetch = limiter(100); // half the delivery limit: other tools may be running too
 

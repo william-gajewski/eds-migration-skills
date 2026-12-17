@@ -15,6 +15,18 @@ import fs from 'node:fs';
 
 // ---- paths ----
 
+// Git Bash on Windows rewrites an argument like /nav into C:/Program Files/Git/nav (wherever Git
+// is installed). Undo that, and say once how to avoid it.
+export function unmangle(p) {
+  const m = String(p).match(/^[A-Za-z]:[\\/](?:.*[\\/])?Git[\\/](.*)$/);
+  if (!m) return p;
+  if (!unmangle.warned) {
+    console.error('(Git Bash rewrote a /path argument; set MSYS_NO_PATHCONV=1, or write paths without the leading slash)');
+    unmangle.warned = true;
+  }
+  return `/${m[1].replace(/\\/g, '/')}`;
+}
+
 export function decodePath(p) {
   try {
     return decodeURI(p);
@@ -73,6 +85,28 @@ export const isPagePath = (p) => PAGE_PATH.test(String(p)) && !/(^|\/)index$/.te
 
 // The DA document behind a page path: /x -> /x.html, /x/ -> /x/index.html, / -> /index.html
 export const docFile = (p) => (p.endsWith('/') ? `${p}index.html` : `${p}.html`);
+
+// What a path on our site is: a page, a fragment (nav and footer documents, and anything under
+// /fragments/ or /modals/: documents shown inside other pages; the boilerplate opens links to
+// /modals/ in a dialog, checked 2026-12-16), a sheet (.json), a file (an image, a PDF, a video, an
+// office document), a draft (/drafts/) or the authoring library (/docs/library, /tools, /.helix).
+// progress-report and project-outtake count pages with it.
+export function kindOf(p) {
+  const x = String(p).toLowerCase();
+  if (/^\/drafts(\/|$)/.test(x)) return 'draft';
+  if (/^\/(docs\/library|tools|\.helix)(\/|$)/.test(x)) return 'library';
+  if (/\.json$/.test(x)) return 'sheet';
+  if (/\.(svg|png|jpe?g|gif|webp|avif|ico|pdf|mp4|webm|mov|zip|docx?|xlsx?|pptx?|txt|csv)$/.test(x)) return 'file';
+  if (/(^|\/)(nav|footer)$/.test(x) || /(^|\/)(fragments|modals)\//.test(x)) return 'fragment';
+  return 'page';
+}
+
+// The section a page is counted in: its first folder (/about/us and /about/ are /about); a page
+// at the top level (/contact, /about) is in /. progress-report and project-outtake group pages with it.
+export const sectionOf = (p) => {
+  const parts = String(p).split('/');
+  return parts[1] && parts.length > 2 ? `/${parts[1]}` : '/';
+};
 
 // Pages, not files: no extension, or one that servers use for pages. A PDF, an image or a ZIP is a
 // file; so is anything else with a short extension that starts with a letter.

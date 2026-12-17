@@ -57,10 +57,11 @@ yet (compare the facts' tag check with the old site).
 - Don't say a performance budget runs in CI unless you've seen one that blocks a merge, and don't
   say Lighthouse never runs on pull requests either. AEM Code Sync's `aem-psi-check` runs
   PageSpeed Insights on the preview URLs in a pull request's description and reports the scores;
-  it blocks nothing unless `main` requires it (checked 2026-12-15). `facts.mjs` reads only the
-  workflow files, so look at a recent pull request's checks on GitHub
-  (`/repos/<owner>/<repo>/commits/<sha>/check-runs`). Where it's there, the next step is to require
-  a performance budget before a merge, not to add a check, here and in Next steps.
+  it blocks nothing unless `main` requires it (checked 2026-12-15). It rejects a pull request whose
+  description gives no test URL, which is no measurement (checked 2026-12-16). The facts report it
+  ("Lighthouse report on pull requests"): on how many recent pull requests it measured, rejected
+  or failed, the scores, and whether a merge requires it. Where it's there, the next step is to
+  require a performance budget before a merge, not to add a check, here and in Next steps.
 - A low SEO score on an `aem.live` host is the `noindex` that host sends; say so rather than
   reporting it as a problem.
 - Report the median and say scores vary between runs.
@@ -99,9 +100,10 @@ sheets authors edit) are in the handover's For authors: point there.
 **They ask:** how will authors get to DAM images and PDFs, what's the cloud DAM, and what replaces
 Experience Fragments and Content Fragments?
 
-**Verify:** whether AEM Assets is connected to Document Authoring (the DA site config key
-`aem.repositoryId`), where images and PDFs live today (uploaded into the content, or linked to the
-old DAM), and the fragments and sheets in use.
+**Verify:** whether AEM Assets is configured for Document Authoring (the DA site config key
+`aem.repositoryId`; settings don't show that authors can pick from it, which needs a sign-in to that
+environment), where images and PDFs live today (uploaded into the content, or linked to the old DAM:
+the facts list the files the pages link, by host), and the fragments and sheets in use.
 
 **Answer pattern:**
 
@@ -115,8 +117,10 @@ old DAM), and the fragments and sheets in use.
   (https://www.aem.live/developer/spreadsheets). Content Fragments can also stay in AEM as a Cloud
   Service and be read by blocks, if they keep that system.
 
-**Pitfalls:** don't say authors pull from the DAM unless the connection is in place. PDFs linked to
-the old DAM break when it's switched off; say so if the facts show such links.
+**Pitfalls:** don't say authors pull from the DAM unless someone has tried it. Settings in the DA
+config show AEM Assets is configured, not that authors can use it: write "AEM Assets settings: In
+place" and "authors picking assets: Not checked", never "connection: In place". PDFs linked to the
+old DAM break when it's switched off; say so if the facts show such links.
 
 ## 4. Migration path: which AEM
 
@@ -165,7 +169,8 @@ feeds), what the new site calls and whether that works (CORS, sessions), and any
 - App Builder and API Mesh are separate products and not part of what was set up. Say "available,
   not set up".
 - Report the endpoints that don't work from the new site (for example, a form posting to a servlet
-  with no CORS).
+  with no CORS). The facts' forms check finds each form's address and asks it once, with a
+  preflight from the live host, whether it would accept the post.
 
 ## 6. Repositories and deployment
 
@@ -186,9 +191,10 @@ standard or repoless; the Config Service shows it.
   what a merge requires (often nothing), and what could be added: tests, accessibility checks, a
   required performance budget.
 
-**Pitfalls:** don't claim branch protection or required checks you haven't seen. The facts can't
-see GitHub settings: read them from GitHub (the branch's protection and rulesets, a recent pull
-request's checks), or say "not checked".
+**Pitfalls:** don't claim branch protection or required checks you haven't seen. The facts read
+them from GitHub: the protection and rulesets on `main`, the checks on recent pull requests, and
+the CI runs on `main` and on pull requests. Where they say Unknown (a private repository without a
+token, or GitHub's hourly quota spent), say "not checked".
 
 ## 7. Branches, releases and environments
 

@@ -7,7 +7,50 @@ import { test } from 'node:test';
 import {
   docFile, docPath, edsPath, extractUrls, isPagePath, isPageUrl, legacyUrlFor, ourPathFor, pick,
   readRenamed, readRows, renamedIndex, servedPath, sortSources, SOURCE_COLUMNS, DESTINATION_COLUMNS,
+  unmangle, kindOf, sectionOf,
 } from './urls.mjs';
+
+test('sectionOf: the first folder; a top-level page is in /', () => {
+  assert.equal(sectionOf('/about/us'), '/about');
+  assert.equal(sectionOf('/about/'), '/about');
+  assert.equal(sectionOf('/about'), '/');
+  assert.equal(sectionOf('/'), '/');
+  assert.equal(sectionOf('/providers/news/2026/x'), '/providers');
+});
+
+test('kindOf: pages, fragments (nav, footer, /fragments/, /modals/), sheets, files, drafts, the library', () => {
+  const kinds = {
+    '/': 'page',
+    '/about/us': 'page',
+    '/docs/guides/': 'page',
+    '/nav': 'fragment',
+    '/member/fragments/bcbs/footer': 'fragment',
+    '/providers/fragments/sidenav/claims': 'fragment',
+    '/modals/zip-county': 'fragment',
+    '/shop/modals/terms': 'fragment',
+    '/redirects.json': 'sheet',
+    '/docs/form.PDF': 'file',
+    '/drafts/new-home': 'draft',
+    '/docs/library/blocks': 'library',
+    '/tools/sidekick/config': 'library',
+    '/navigation': 'page',
+  };
+  Object.entries(kinds).forEach(([p, k]) => assert.equal(kindOf(p), k, p));
+});
+
+test('unmangle undoes the Windows path Git Bash makes of a /path argument, and nothing else', () => {
+  const said = console.error;
+  const notes = [];
+  console.error = (m) => notes.push(m);
+  try {
+    assert.equal(unmangle('C:/Program Files/Git/about/us'), '/about/us');
+    assert.equal(unmangle('D:\\tools\\Git\\nav'), '/nav');
+    assert.equal(unmangle('/about'), '/about');
+    assert.equal(unmangle('about/us'), 'about/us');
+    assert.equal(unmangle('https://www.acme.example/x'), 'https://www.acme.example/x');
+    assert.ok(notes.length <= 1, 'says how to avoid it once at most');
+  } finally { console.error = said; }
+});
 
 test('docPath follows the import naming rule', () => {
   assert.equal(docPath('/About_Us.html'), '/about-us');
