@@ -120,7 +120,7 @@ Moved this period:
 - **Pages:** live counts by section come from the audit log, minus pages the checks didn't find
   live; the scope comes from the tracker or the migration checklist. Name the pages when there are
   a few, count them when there are many. Pages the client's team published count in "Live now" but
-  not in what we did. Drafts and the block library stay out.
+  not in what we did. Drafts, the block library and fragments (modal pages among them) stay out.
 - **Decisions:** only those the client took part in or needs to know, from the log's "Decided"
   lines. Internal ones stay in the log.
 - **Issues:** what the client would notice or asked about, found and fixed in the period, or still

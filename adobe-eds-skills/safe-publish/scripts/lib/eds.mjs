@@ -4,6 +4,7 @@
 // printed).
 import fs from 'node:fs';
 import path from 'node:path';
+import { unmangle } from '../../../shared/urls/urls.mjs';
 
 // Arguments: a key given more than once keeps its last value; positionals are kept in order
 export { isMain, parseArgs, run } from '../../../shared/script/script.mjs';
@@ -40,20 +41,12 @@ export function loadConfig(opts = {}) {
   };
 }
 
+// Git Bash on Windows rewrites an argument like /nav into C:/Program Files/Git/nav: unmangle()
+// in shared/urls undoes it
+export { unmangle };
+
 // A path as people write it ("/", "/index", "nav", "/shop/", "redirects.json") to the document's
 // DA path, its admin API path and how to fetch it rendered.
-// Git Bash on Windows rewrites an argument like /nav into C:/Program Files/Git/nav (wherever Git
-// is installed). Undo that, and say how to avoid it.
-export function unmangle(p) {
-  const m = String(p).match(/^[A-Za-z]:[\\/](?:.*[\\/])?Git[\\/](.*)$/);
-  if (!m) return p;
-  if (!unmangle.warned) {
-    console.error('(Git Bash rewrote a /path argument; set MSYS_NO_PATHCONV=1, or write paths without the leading slash)');
-    unmangle.warned = true;
-  }
-  return `/${m[1].replace(/\\/g, '/')}`;
-}
-
 export function resolvePath(p) {
   let x = unmangle(String(p).trim()).replace(/^\/+/, '');
   if (x === '' || x.endsWith('/')) x += 'index';

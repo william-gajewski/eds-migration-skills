@@ -39,17 +39,17 @@ few outside it), so each one can also run alone.
 | `legacy-redirects` | `.migration/redirects.config.json`, `.migration/renamed.json`, the query index, pages, fragments, sheets, DA, the legacy site | the config and the renamed file in `.migration/`; builds, reports and backups in `~/.legacy-redirects/<org>-<site>/`; the redirects sheet in DA and preview, with `--apply` |
 | `review-rounds` | the client's feedback (an email, annotated PDFs, screenshots) in `review-rounds/round-NN/inputs/`, `PROJECT-LOG.md` (decisions), `.migration/project.json`, `.migration/jira.json`, `.migration/redirects.config.json` (legacy URLs), pages on preview and live, the live query index (pages using a block), Jira | per round in `review-rounds/round-NN/`: `items.json` and `fixes.json` (annotated), `items.md`, `plan.md`/`plan.json`, `reply.md` and its PDF, `summary.json`; `review-rounds/verify-<date>.md`; `.migration/jira.json` (setup); with `--apply`, the tickets, comments and reopenings in Jira and the record in `.migration/review-log.json` |
 | `progress-report` | git, the audit log, `PROGRESS.md`, `PROJECT-LOG.md`, `AGENTS.md` (day 1), `.migration/team.json`, earlier reports | `status-reports/<end date>.md` and its PDF; `PROGRESS.md` brought up to date; `activity.md` and `activity.json` in the system temp folder |
-| `project-outtake` | the repository, `PROJECT-LOG.md`, live, the site's configuration, Lighthouse, the client's questions and earlier answers documents | the handover in `project-guides/`, or an answers document (`<client>-answers-<date>.md`) for questions that come before it, with `facts.mjs`'s `facts.json` and `facts.md` in `project-guides/handover-facts/` |
+| `project-outtake` | the repository, `PROJECT-LOG.md`, `AGENTS.md` (day 1), `.migration/team.json`, live, the audit log, the site's configuration, Lighthouse, the client's questions and earlier answers documents | the handover in `project-guides/`, or an answers document (`<client>-answers-<date>.md`) for questions that come before it, with `facts.mjs`'s `facts.json` and `facts.md` in `project-guides/handover-facts/` |
 
 The files in the project that several skills share:
 
 | File | Written by | Read by |
 |:--|:--|:--|
-| `AGENTS.md` (the project section) | migration-kickoff (`apply-starter.mjs`) | every agent session on the project; progress-report (day 1) |
+| `AGENTS.md` (the project section) | migration-kickoff (`apply-starter.mjs`) | every agent session on the project; progress-report and project-outtake's `facts.mjs` (day 1, where the audit log starts) |
 | `PROJECT-LOG.md` | migration-kickoff, then the team | progress-report (decisions and findings), project-outtake and review-rounds ("Decided" lines) |
 | `PROGRESS.md` | project-intake, copied in by `apply-starter.mjs --progress` | progress-report, which keeps it up to date |
 | `.migration/project.json` | migration-kickoff: `type`, `brand`, and `sites.<site>` with `previewOrg` and `previewSite` | the scripts that find the site (safe-publish, legacy-redirects, progress-report, project-outtake, the kit's checks); the PDF renderer (`brand`) |
-| `.migration/team.json` | migration-kickoff (`--team`): `{ "team": ["@ours.example"] }` | progress-report, to tell our work from the client's and other teams' |
+| `.migration/team.json` | migration-kickoff (`--team`): `{ "team": ["@ours.example"] }` | progress-report, to tell our work from the client's and other teams'; project-outtake's `facts.mjs`, for the pages others published first |
 | `.migration/redirects.config.json` | legacy-redirects `init.mjs` | legacy-redirects; source-parity `seo.mjs` (legacy URL for each of our paths) |
 | `.migration/renamed.json` | legacy-redirects `renamed.mjs`: `{ "rows": [{ source, destination, legacy, from }] }` | legacy-redirects `build.mjs`; source-parity `seo.mjs`; review-rounds (a legacy URL in a comment) |
 | `.migration/jira.json` | review-rounds `setup.mjs`: the Jira site, the API base the token works with, the project, the namespace in its fix labels (so repositories sharing a Jira project don't find each other's tickets), issue types, labels, parent, fields; no secrets | review-rounds |
@@ -69,7 +69,13 @@ nothing from the plugin.
 |:--|:--|:--|
 | `shared/script/script.mjs` | `parseArgs`, `isMain`, `pool`, `run`, `DESKTOP_UA`, `MOBILE_UA` | every skill's scripts, some through their `scripts/lib/` |
 | `shared/script/token.mjs` | `loadToken`, `SIGN_IN`, `EXPIRY_MARGIN` | import-lint, legacy-redirects, safe-publish, progress-report, project-outtake, check-machine |
-| `shared/urls/urls.mjs` | the path the import gives a legacy URL, page paths, URL lists and tables in any format, our path for a legacy URL and back | legacy-redirects (`build`, `renamed`), source-parity (`seo`), review-rounds (our path for a page a comment names), import-lint (where a link goes, and how delivery would match it) |
+| `shared/script/fetch.mjs` | `pacedFetch`: a schedule per host (the admin APIs 8 requests a second, aem.live and aem.page 100, other hosts 10), a 429 or a 503 that says (429) waited out, nothing else retried; `limiter` (one schedule for every host), `sleep` | project-outtake (`facts.mjs`, `check-urls.mjs`), progress-report (`activity.mjs`), shared/eds, legacy-redirects (`adminFetch` and `siteFetch` are limiters) |
+| `shared/eds/log.mjs` | the audit log: `readLog` (paged; the token to admin.hlx.page only), `pathActions` (each path's previews and publishes, a bulk entry only where a path has none of its own, `/x/index` as `/x/`), `liveAt`, `firstPublished`, `published` (what the log or the query index says is published, with its kind), `whoFrom` (ours or others by the team list) | progress-report (`activity.mjs`), project-outtake (`facts.mjs`, pages live) |
+| `shared/eds/github.mjs` | the repository on GitHub, read-only: `githubToken`, `githubReader` (api.github.com only; stops below 10 calls left), `repoFacts` (visibility, protection and rulesets, AEM Code Sync's Lighthouse check on the last merged pull requests, CI runs on `main` and on pull requests), `summarizeRuns`, `psiOf` | project-outtake (`facts.mjs`), progress-report (visibility) |
+| `shared/eds/document.mjs` | `parseDocument`: a document's sections, blocks, links and images, each with its block (Document Authoring source, `.plain.html` or a rendered page); `NOT_BLOCKS` | import-lint (`lib/lint.mjs` re-exports it), project-outtake (`facts.mjs`, the scan of live pages) |
+| `shared/eds/site.mjs` | `siteOf` (the site from the flags, `.migration/project.json`, `fstab.yaml` or the git remote, and which), `siteCheck` (a warning, never a switch, when the live index's newest page is over 60 days older than the last commit or the repository's notes name another site's host), `namedSites`, `NOTES`; `prodHostOf` (the production domain from `--prod`, the site configuration or AGENTS.md's "Production domain:") | progress-report (`activity.mjs`, with the admin API's log), project-outtake (`facts.mjs`) |
+| `shared/eds/live.mjs` | `checkPath`: whether the live or preview host serves a path now, past the cache (live, redirected and where, not found, protected), and with `{ head: true }` its title, description and template (`headFacts`, read up to `</head>`), with `{ body: true }` the page itself; `acceptsOrigin`: one CORS preflight, whether a form's endpoint would take a post from the site (nothing submitted) | progress-report (`activity.mjs`), project-outtake (`facts.mjs`) |
+| `shared/urls/urls.mjs` | the path the import gives a legacy URL, page paths, URL lists and tables in any format, our path for a legacy URL and back, a `/path` argument Git Bash rewrote undone (`unmangle`), what a path on our site is (`kindOf`: page, fragment with modal pages among them, sheet, file, draft, library) and its section (`sectionOf`) | legacy-redirects (`build`, `renamed`), source-parity (`seo`), review-rounds (our path for a page a comment names), import-lint (where a link goes, and how delivery would match it), safe-publish and project-outtake's `check-urls.mjs` (`unmangle`), progress-report and project-outtake (`kindOf`, `sectionOf`) |
 | `shared/pdf/render.mjs` | Markdown to PDF through pandoc and typst, with the brand kit; escapes list markers pandoc's typst writer leaves bare (`escapeMarkers`) | the `render-pdf.mjs` of project-intake, team-availability, import-lint, progress-report, project-outtake and review-rounds (each calls `cli()`; project-outtake's also reads `FLAGS` to find the Markdown); apply-starter and check-machine (brands) |
 
 Each skill's `scripts/lib/` adds what only it needs: `legacy-redirects/scripts/lib/site.mjs` (the
@@ -82,8 +88,9 @@ use a block), `import-lint/scripts/lib/site.mjs` (the site, its legacy origins, 
 origin/main, a paced read-only DA client) and `lint.mjs` (a document's links, images and blocks,
 what each will do on Edge Delivery Services, and the report),
 `project-outtake/scripts/lib/length.mjs` (the handover's length limits, which its `render-pdf.mjs`
-checks before rendering), and `migration-kickoff/scripts/lib/node-version.mjs` (the Node versions
-the tools need).
+checks before rendering) and `pages.mjs` (what `facts.mjs` says about the site's pages, templates,
+blocks, forms and linked files, and which pages Lighthouse measures), and
+`migration-kickoff/scripts/lib/node-version.mjs` (the Node versions the tools need).
 `review-rounds/scripts/lib/testing.mjs` holds its tests' stand-ins.
 
 The sign-in token: `loadToken` takes `DA_TOKEN`, then the file `DA_TOKEN_FILE` names, then
@@ -102,12 +109,15 @@ token that expires within two minutes is passed over. No script prints one.
 | the legacy site | pages, sitemaps, CSS, whether a legacy URL still answers | project-intake, source-parity, legacy-redirects |
 | any image host a document names | whether preview could take the image: image bytes within 5 s, an SVG under 40 KB | import-lint |
 | PageSpeed Insights, or Lighthouse 12 run locally | lab scores | project-outtake, the kit's Lighthouse check |
+| GitHub's REST API (`api.github.com/repos/<owner>/<repo>`: the repository, `branches`, `rules/branches`, `pulls`, `commits/<sha>/check-runs`, `actions/runs`), read-only; anonymous for a public repository (60 calls an hour per IP), else a token from `GITHUB_TOKEN`, `GH_TOKEN` or `gh` | the repository's visibility, protection on `main`, AEM Code Sync's Lighthouse check on pull requests, the CI runs | project-outtake (`facts.mjs`), progress-report (visibility) |
 | Jira Cloud's REST API v3 (`<team>.atlassian.net`, or `api.atlassian.com/ex/jira/<cloudId>` for a token with scopes) | the project's issue types and required fields, searches by label and key, creating, editing, commenting, attaching, transitioning | review-rounds |
 
 Limits (aem.live's docs/limits): the admin API allows 10 requests a second per project, aem.live
-and aem.page 200 a second per IP and host. legacy-redirects spaces its calls at 8 and 100 a second
-and waits out a 429. A redirects row wins over a page at the same path, on preview and on live, and
-delivery matches paths exactly (`/x.html`, `/X` and `/x/` are other paths than `/x`).
+and aem.page 200 a second per IP and host. `pacedFetch` (`shared/script/fetch.mjs`) spaces calls at
+8 and 100 a second, any other host at 10, and waits out a 429; GitHub's reader also stops when
+fewer than 10 of its hourly calls are left. A redirects row wins over a page at the same path, on
+preview and on live, and delivery matches paths exactly (`/x.html`, `/X` and `/x/` are other paths
+than `/x`).
 
 Every request names itself with `DESKTOP_UA` or `MOBILE_UA` except those to Jira, which send
 `JIRA_UA` (`review-rounds`): Jira Cloud answers a POST sent with a browser's user agent with 403

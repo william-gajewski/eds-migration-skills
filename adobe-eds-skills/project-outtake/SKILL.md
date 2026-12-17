@@ -13,8 +13,8 @@ produce three long guides for people taking over the work. This skill produces t
 It checks every statement against the project itself. After the reference project's demo, the
 client received answers saying a Lighthouse budget ran in CI on every branch preview and authors
 pulled images from the DAM. On that site, the CI workflow only ran lint, the Lighthouse report on
-pull requests blocked nothing, and no DAM was connected yet. A handover that repeats such claims,
-or misses what is there, fails the first time someone checks.
+pull requests blocked nothing, and AEM Assets was configured but no page used it. A handover that
+repeats such claims, or misses what is there, fails the first time someone checks.
 
 ## What you need
 
@@ -25,9 +25,11 @@ or misses what is there, fails the first time someone checks.
   documents in `project-guides/` from questions answered earlier. Ask for them.
 - What was promised (the work plan, SOW or intake plan), to compare against what was delivered, if
   there is one.
-- For the configuration facts (content source, production CDN, roles, DAM connection), a DA
+- For the configuration facts (content source, production CDN, roles, AEM Assets settings), a DA
   sign-in: `npx -y github:adobe-rnd/da-auth-helper token > /dev/null`. Never print the token. Without
   it those checks come back as "Not checked".
+- For a private repository's GitHub facts, a token with read access in `GITHUB_TOKEN` (or
+  `GH_TOKEN`, or a signed-in `gh`). A public repository needs none.
 - Node 18 or later, and Chrome for the Lighthouse runs (or a `PSI_API_KEY`). pandoc and typst 0.12
   or later for the PDF. The PDF carries the project's brand: `brand` in `.migration/project.json`,
   else `merkle`, our default (the logo, colours and team credit). `none` has no logo and no credit.
@@ -50,15 +52,26 @@ or info. It reads:
 
 - **The repository:** project blocks and untouched boilerplate, templates, the content security
   policy, third-party scripts, Universal Editor files, form blocks, CI steps, test scripts,
-  branches and tooling.
-- **The live site:** pages published by section, the sitemap, robots, redirects, the metadata and
-  placeholders sheets.
+  branches and tooling. On GitHub: its visibility, the protection on `main`, the checks on recent
+  pull requests (AEM Code Sync's Lighthouse report among them) and the CI runs.
+- **The live site:** pages live, by section: what the audit log or the search index says is
+  published, each checked on live. Modal pages and other fragments aren't pages, and the count
+  matches progress-report's. Also live pages missing from the index, fragments in the index or the
+  sitemap, and, with `.migration/team.json`, the pages others published first. From each page: the
+  templates in use and where the code styles them, pages with no title or no description, the
+  blocks in use and any with no code, the files the pages link by host, and where each form posts
+  and whether that address accepts the site (one preflight request each; nothing is submitted).
+  Then the sitemap, robots, redirects, and the metadata and placeholders sheets.
 - **The configuration, with a sign-in:** content source, production CDN, access roles (counted,
-  never named), and whether AEM Assets is connected to Document Authoring.
-- **Lab scores:** the home page and the largest section, on mobile and desktop. It uses PageSpeed
-  Insights when `PSI_API_KEY` is set (keyless calls share a quota that's usually spent), else
-  Lighthouse with local Chrome. Each is the median of three runs, with the audits that held the
-  scores down.
+  never named), and whether AEM Assets is configured for Document Authoring (the settings; whether
+  authors can pick from it isn't checked). The audit log needs the author role or higher; without
+  it, pages come from the index alone, and the facts say so.
+- **Lab scores:** the home page and the largest section's landing page, on mobile and desktop. It
+  uses PageSpeed Insights when `PSI_API_KEY` is set (keyless calls share a quota that's usually
+  spent), else Lighthouse with local Chrome. Each is the median of three runs, with the audits that
+  held the scores down. They're measured on the production domain when one is known (`--prod`, the
+  site configuration, or AGENTS.md's "Production domain:") and serves the site, else on the
+  aem.live host; `--psi-host both` measures both.
 
 This takes about five minutes, mostly Lighthouse. `--psi 1` or `--runs 1` make it quicker, and
 `--pages /,/plans` picks the pages.
@@ -68,6 +81,11 @@ document's date is the day it's issued, and its claims hold on that date. For a 
 keeps it quick; the handover keeps its earlier lab scores, with the date they were measured. If the
 site changed after our work ended (pages others published, code others merged), At a glance says
 so, and What was delivered doesn't count it.
+
+The facts say where the site came from: the flags, `.migration/project.json`, `fstab.yaml`, or a
+guess from the git remote. If they ask "Is this the right site?", because the live content looks
+stale against the code or the repository's notes name another site, settle it before writing: ask
+the person, or run again with the `--org` and `--site` the warning names.
 
 The code facts describe the branch that's checked out, and the facts report which branch that is
 and how far it is from `origin/main`. The live site runs `main`. If the working copy is a feature
@@ -159,5 +177,9 @@ The handover's appendix collects these answers later, checked again on its date.
   name what checking needs.
 - **Bad news goes in plainly.** A known issue with its impact and a fix is worth more to the client
   than a clean-looking document.
+- **Checks you run yourself stay under the rate limits.** For a list of URLs (links, PDFs, pages
+  to confirm on live), use `scripts/check-urls.mjs`: it paces its requests and waits out a 429.
+  Anything else you script: at most 4 requests at a time to one host, and on a 429, stop until its
+  `x-retry-after` has passed. A burst gets the machine blocked for minutes.
 - **Length.** Cut repetition first, then detail; never statuses. Point to the long guides (the
   aem-project-management handover-author, handover-admin and handover-developer skills) for depth.

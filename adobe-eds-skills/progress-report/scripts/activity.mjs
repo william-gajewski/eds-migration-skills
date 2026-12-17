@@ -18,17 +18,27 @@
 //   Writes activity.md and activity.json to --out (default: progress-report/<org>-<site>/ in the
 //   system temp folder, outside the repository), and prints activity.md.
 //
-// The audit log (GET admin.hlx.page/log/{org}/{site}/{ref}, author role or higher; basic_author
-// lacks log:read): entries come oldest first, 1,000 a page, with links.next until the end. The ref
-// in the URL doesn't filter it: every branch's entries come back. Content is shared by all
-// branches, so a preview on a branch host counts. A bulk preview or publish logs one entry with
-// paths[] and then one entry per path; the bulk entry is used only for paths without their own.
+// The audit log is read, and turned into each path's actions, by shared/eds/log.mjs (author role
+// or higher; a bulk entry counts only for paths without their own). The ref in its URL doesn't
+// filter it: every branch's entries come back. Content is shared by all branches, so a preview on
+// a branch host counts. What a path is (page, fragment, sheet, ...) is kindOf in shared/urls:
+// modal pages are fragments. With the admin API's log (not an export), the pages the query index
+// lists that the log has no action for count as live since before the history: the same pages
+// project-outtake's facts count. Requests are paced (shared/script/fetch.mjs).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { githubReader } from '../../shared/eds/github.mjs';
+import { checkPath } from '../../shared/eds/live.mjs';
+import {
+  notInLog, pathActions, readLog, whoFrom,
+} from '../../shared/eds/log.mjs';
+import { NOTES, siteCheck, siteOf } from '../../shared/eds/site.mjs';
+import { pacedFetch } from '../../shared/script/fetch.mjs';
 import { DESKTOP_UA, parseArgs, pool } from '../../shared/script/script.mjs';
 import { SIGN_IN, loadToken } from '../../shared/script/token.mjs';
+import { kindOf, sectionOf } from '../../shared/urls/urls.mjs';
 
 const UA = { 'User-Agent': DESKTOP_UA };
 const REPORTS = 'status-reports';
@@ -56,7 +66,7 @@ async function get(url, init = {}, timeout = 30000) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeout);
   try {
-    const r = await fetch(url, { ...init, headers: { ...UA, ...(init.headers || {}) }, signal: ctrl.signal });
+    const r = await pacedFetch(url, { ...init, headers: { ...UA, ...(init.headers || {}) }, signal: ctrl.signal });
     const body = await r.text();
     return { status: r.status, ok: r.ok, headers: r.headers, body };
   } catch (e) {
@@ -85,29 +95,8 @@ const isoLocal = (d) => {
 const gitDate = (d) => d.toISOString().replace('T', ' ').replace(/\.\d{3}Z$/, ' +0000');
 const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'local time';
 
-// ---- the site ----
-function siteOf() {
-  let org = opts.org && String(opts.org).toLowerCase();
-  let site = opts.site && String(opts.site).toLowerCase();
-  const pj = read('.migration/project.json');
-  if ((!org || !site) && pj) {
-    try {
-      const s = Object.values(JSON.parse(pj).sites || {}).find((x) => x.previewOrg && x.previewSite);
-      if (s) { org = org || s.previewOrg; site = site || s.previewSite; }
-    } catch (e) { warn('.migration/project.json isn\'t valid JSON.'); }
-  }
-  const fstab = (read('fstab.yaml') || '').match(/content\.da\.live\/([^/\s]+)\/([^/\s]+)/);
-  if ((!org || !site) && fstab) { org = org || fstab[1]; site = site || fstab[2]; }
-  const remote = gitOut('remote', 'get-url', 'origin').match(/github\.com[:/]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/);
-  if ((!org || !site) && remote) { org = org || remote[1].toLowerCase(); site = site || remote[2].toLowerCase(); }
-  return {
-    org,
-    site,
-    repo: remote ? `${remote[1]}/${remote[2]}` : null,
-    live: org && site ? `https://main--${site}--${org}.aem.live` : null,
-    preview: org && site ? `https://main--${site}--${org}.aem.page` : null,
-  };
-}
+// ---- the site: flags, .migration/project.json, fstab.yaml or the git remote (siteOf in
+// shared/eds/site.mjs) ----
 
 // ---- who did it: our team's sign-ins, from .migration/team.json or --team ----
 let team = [];
@@ -125,21 +114,8 @@ if (opts.team && opts.team !== true) {
   }
 }
 team = team.map((t) => String(t).trim().toLowerCase()).filter(Boolean);
-const bare = (email) => String(email || '').trim().toLowerCase().replace(/^<|>$/g, '');
-// "@domain" and "+login@users.noreply.github.com" match the end of an address; anything else, the
-// whole address
-const isOurs = (e) => team.some((t) => (t.startsWith('@') || t.startsWith('+') ? e.endsWith(t) : e === t));
-function who(email) {
-  const e = bare(email);
-  if (!e) return { who: 'unknown', domain: '-' };
-  if (!e.includes('@')) return { who: 'system', domain: e.slice(0, 40) };
-  // a GitHub noreply address (12345+login@users.noreply.github.com) keeps its login: it's public,
-  // and it's what .migration/team.json needs to match commits made with it
-  const noreply = e.match(/^(?:\d+\+)?([^@]+)@users\.noreply\.github\.com$/);
-  const domain = noreply ? `+${noreply[1]}@users.noreply.github.com` : e.split('@').pop();
-  if (!team.length) return { who: 'unassigned', domain };
-  return { who: isOurs(e) ? 'ours' : 'others', domain };
-}
+// { who: ours | others | unassigned | system | unknown, domain } for a sign-in or a commit's author
+const who = whoFrom(team);
 
 // ---- the span ----
 const reports = (() => {
@@ -188,17 +164,8 @@ const reportFile = `${REPORTS}/${endDay}.md`;
 const previous = [...reports].reverse().find((f) => f.slice(0, 10) < endDay) || null;
 const inSpan = (t) => t >= start.getTime() && t < end.getTime();
 
-// ---- paths on the site ----
-function kindOf(p) {
-  const x = p.toLowerCase();
-  if (/^\/drafts(\/|$)/.test(x)) return 'draft';
-  if (/^\/(docs\/library|tools|\.helix)(\/|$)/.test(x)) return 'library';
-  if (/\.json$/.test(x)) return 'sheet';
-  if (/\.(svg|png|jpe?g|gif|webp|avif|ico|pdf|mp4|webm|mov|zip|docx?|xlsx?|pptx?|txt|csv)$/.test(x)) return 'file';
-  if (/(^|\/)(nav|footer)$/.test(x) || /(^|\/)fragments\//.test(x)) return 'fragment';
-  return 'page';
-}
-const sectionOf = (p) => { const s = p.split('/')[1]; return s && p.split('/').length > 2 ? `/${s}` : '/'; };
+// ---- paths on the site (what each is: kindOf in shared/urls) ----
+// the section a page is counted in: sectionOf in shared/urls
 
 // ---- the code: git ----
 function readGit() {
@@ -436,35 +403,21 @@ function readNotes(g) {
 
 // ---- the site: the audit log ----
 async function fetchLog(site, from, to) {
-  // the DA sign-in, or the admin API login (tried as x-auth-token below); never printed
+  // the DA sign-in, or the admin API login (tried as x-auth-token); never printed
   const tok = loadToken({ optional: true, admin: true, dir: repo });
   if (!tok) return { error: `no DA sign-in found (or it expired): ${SIGN_IN}` };
-  let url = `https://admin.hlx.page/log/${site.org}/${site.site}/main?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
-  let headers = { Authorization: `Bearer ${tok}` };
-  const entries = [];
   let pages = 0;
-  let tries = 0;
-  while (url) {
-    const r = await get(url, { headers }, 60000);
-    if (r.status === 429 && tries < 5) {
-      tries += 1;
-      const wait = Number(r.headers?.get('x-retry-after')) || 2;
-      await new Promise((ok) => { setTimeout(ok, Math.min(wait < 100 ? wait * 1000 : wait, 30000)); });
-      continue;
-    }
-    if (r.status === 401 && headers.Authorization) { headers = { 'x-auth-token': tok }; continue; }
-    if (r.status === 401) return { error: 'the sign-in was refused (expired?): sign in again' };
-    if (r.status === 403) return { error: 'this sign-in can\'t read the site\'s audit log: it needs the author role or higher on the site (basic_author lacks log:read)' };
-    if (r.status === 404) return { error: `the admin API doesn't know ${site.org}/${site.site}` };
-    if (!r.ok) return { error: `the audit log answered ${r.status || r.error}` };
-    tries = 0;
-    const j = json(r);
-    entries.push(...(j?.entries || []));
-    pages += 1;
-    if (pages % 10 === 0) process.stderr.write(`audit log: ${entries.length} entries so far\n`);
-    url = j?.links?.next || null;
-  }
-  return { entries, source: 'the admin API' };
+  return readLog({
+    org: site.org,
+    site: site.site,
+    from,
+    to,
+    token: tok,
+    onPage: (n) => {
+      pages += 1;
+      if (pages % 10 === 0) process.stderr.write(`audit log: ${n} entries so far\n`);
+    },
+  });
 }
 
 function readLogFile(file) {
@@ -475,9 +428,6 @@ function readLogFile(file) {
 
 function readSite(entries) {
   const ok = (e) => !e.status || (e.status >= 200 && e.status < 300);
-  const events = [];
-  const byPath = new Map();
-  const bulk = [];
   const code = { main: 0, branches: 0 };
   const config = [];
   const sign = new Map();
@@ -501,28 +451,14 @@ function readSite(entries) {
       config.push({ at: new Date(t).toISOString(), path: e.path, who: a.who, domain: a.domain });
       seen(a, 'config');
     }
-    if (e.route !== 'preview' && e.route !== 'live') return;
-    const method = e.method === 'DELETE' ? 'DELETE' : 'POST';
-    if (Array.isArray(e.paths) && e.paths.length) {
-      bulk.push({ t, route: e.route, method, paths: e.paths.filter((p) => typeof p === 'string'), ...a });
-    } else if (e.path) {
-      const x = { t, route: e.route, method, path: e.path, ...a };
-      events.push(x);
-      if (!byPath.has(x.path)) byPath.set(x.path, []);
-      byPath.get(x.path).push(x);
-    }
   });
-  // a bulk request also logs each of its paths; use it only for paths without an entry of their own
-  bulk.forEach((b) => b.paths.forEach((p) => {
-    const own = (byPath.get(p) || []).some((x) => x.route === b.route && x.method === b.method && Math.abs(x.t - b.t) < 15 * 60000);
-    if (own) return;
-    const x = {
-      t: b.t, route: b.route, method: b.method, path: p, who: b.who, domain: b.domain, bulk: true,
-    };
-    events.push(x);
-    if (!byPath.has(p)) byPath.set(p, []);
-    byPath.get(p).push(x);
-  }));
+  // each path's preview and publish actions (shared/eds/log.mjs), with who made them
+  const byPath = pathActions(entries);
+  let events = 0;
+  byPath.forEach((list) => {
+    events += list.length;
+    list.forEach((x) => Object.assign(x, who(x.user)));
+  });
 
   const act = (x) => {
     if (x.route === 'live') return x.method === 'DELETE' ? 'unpublished' : 'published';
@@ -565,29 +501,14 @@ function readSite(entries) {
     });
   });
   return {
-    items, code, config, signins: [...sign.values()], events: events.length,
+    items, code, config, signins: [...sign.values()], events,
   };
-}
-
-// ---- live checks ----
-const encodePath = (p) => p.split('/').map((s) => encodeURIComponent(decodeURIComponent(s))).join('/');
-async function check(base, p, kind, host = 'live') {
-  const bust = `nocache=${Date.now()}${Math.random().toString(36).slice(2, 6)}`;
-  const url = `${base}${encodePath(p)}${kind === 'sheet' ? `?limit=1&${bust}` : `?${bust}`}`;
-  const r = await get(url, { redirect: 'manual', cache: 'no-store' }, 20000);
-  if (r.status === 200) return { found: host === 'preview' ? 'on preview' : 'live' };
-  if (r.status >= 300 && r.status < 400) {
-    const loc = (r.headers.get('location') || '').replace(base, '').replace(/[?&]nocache=[^&]*$/, '');
-    return { found: 'redirected', to: loc };
-  }
-  if (r.status === 404) return { found: 'not found' };
-  if (r.status === 401 || r.status === 403) return { found: 'protected' };
-  return { found: r.status ? `answered ${r.status}` : `no answer (${r.error})` };
 }
 
 // ---- main ----
 async function main() {
-  const site = siteOf();
+  const site = siteOf({ opts, read: (p) => read(p) || '', remote: gitOut('remote', 'get-url', 'origin') });
+  site.problems.forEach(warn);
   const g = readGit();
   const notes = readNotes(g);
 
@@ -622,6 +543,25 @@ async function main() {
   else if (opts['log-file'] && times.length && (times[0] > start.getTime() || times[times.length - 1] < start.getTime())) warn(`The log export covers ${log.first.slice(0, 10)} to ${log.last.slice(0, 10)}, which misses part of the span or the history before it.`);
   const s = readSite(entries);
 
+  // pages published before the log's history: what the query index lists that the log has no
+  // action for. Only with the admin API's log: an export is a record of its own period, and today's
+  // index needn't match it (decided 2026-12-16). The same index says whether the site looks like
+  // the wrong one (siteCheck in shared/eds/site.mjs): a warning, never a switch.
+  if (log.source === 'the admin API' && site.live) {
+    const idx = await get(`${site.live}/query-index.json?limit=10000`);
+    const rows = json(idx)?.data;
+    const lastCommit = gitOut('log', '-1', '--format=%cI', 'origin/main') || gitOut('log', '-1', '--format=%cI');
+    const sc = siteCheck(site, { indexRows: Array.isArray(rows) ? rows : [], lastCommit, notes: NOTES.map((n) => read(n) || '') });
+    if (sc.warning) warn(sc.warning);
+    if (Array.isArray(rows)) {
+      const older = notInLog(rows.map((r) => r.path).filter(Boolean), new Map(s.items.map((x) => [x.path, true])));
+      older.forEach((p) => s.items.push({
+        path: p, kind: kindOf(p), section: sectionOf(p), liveAtStart: true, liveAtEnd: true, fromIndex: true,
+      }));
+      log.indexOnly = older.filter((p) => kindOf(p) === 'page').length;
+    } else warn(`The query index couldn't be read (${idx.status || idx.error}): pages published before ${ymd(historyFrom)} aren't counted.`);
+  }
+
   // check on live what the span published or unpublished, and on preview what waits there
   const pub = s.items.filter((x) => (x.first || x.again || x.unpublished) && !['draft', 'library'].includes(x.kind));
   const pre = s.items.filter((x) => x.onPreview && !['draft', 'library'].includes(x.kind));
@@ -633,7 +573,7 @@ async function main() {
     const cap = 500;
     if (pub.length + pre.length > cap) warn(`${pub.length + pre.length} paths to check: only the first ${cap} were checked.`);
     const todo = [...pub.map((x) => ['live', x]), ...pre.map((x) => ['preview', x])].slice(0, cap);
-    const res = await pool(todo, 8, ([host, x]) => check(host === 'live' ? site.live : site.preview, x.path, x.kind, host));
+    const res = await pool(todo, 8, ([host, x]) => checkPath(host === 'live' ? site.live : site.preview, x.path, x.kind, host));
     todo.forEach(([host, x], i) => { x[host === 'live' ? 'live' : 'preview'] = res[i]; });
   }
   const problems = [];
@@ -660,11 +600,12 @@ async function main() {
     sections.set(x.section, sec);
   });
 
-  // where the files go
+  // where the files go: whether the repository is public (shared/eds/github.mjs; a 404 to an
+  // anonymous read is a private repository, or none)
   let publicRepo = null;
   if (site.repo) {
-    const r = await get(`https://api.github.com/repos/${site.repo}`, { headers: { Accept: 'application/vnd.github+json' } }, 10000);
-    if (r.status === 200) publicRepo = true; else if (r.status === 404) publicRepo = false;
+    const r = await githubReader(site.repo).get('');
+    if (r.status === 200) publicRepo = !r.json?.private; else if (r.status === 404) publicRepo = false;
     if (publicRepo) warn(`github.com/${site.repo} is public: a report committed there is public too. Ask before saving reports in the repository.`);
   }
   const hlx = lf(read('.hlxignore') || '').split('\n').map((l) => l.trim());
@@ -770,7 +711,7 @@ async function main() {
     else if (pub.length || pre.length) md.push('The live checks didn\'t run, so "live now" is only what the audit log says.', '');
     if (problems.length) md.push('### Problems the checks found', '', ...problems.map((x) => `- ${x.path}: ${x.problem}.`), '');
     if (activity.sections.length) {
-      md.push('### Pages live by section', '', `From the audit log since ${ymd(historyFrom)}, less pages the checks didn't find live. "First" counts pages first published in the span that are still live.`, '',
+      md.push('### Pages live by section', '', `From the audit log since ${ymd(historyFrom)}${log.indexOnly ? `, and ${log.indexOnly} pages the query index lists that the log doesn't reach back to` : ''}, less pages the checks didn't find live. "First" counts pages first published in the span that are still live.`, '',
         '| Section | Live at the start | Live now | First, ours | First, others |', '|:--------------------|----:|----:|----:|----:|');
       activity.sections.slice(0, LIST).forEach((x) => md.push(`| ${x.section} | ${x.atStart} | ${x.atEnd} | ${x.firstOurs || ''} | ${x.firstOthers || ''} |`));
       md.push('');

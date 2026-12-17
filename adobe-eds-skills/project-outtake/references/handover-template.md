@@ -59,7 +59,8 @@ Use tables for anything with more than three items.
   site and the `main` branch." Lab scores can come from an earlier run; their method line gives
   the date they were measured.
 - If the site changed after our work ended (pages or code from others), At a glance says what
-  changed since, and What was delivered still counts only what we delivered.
+  changed since, and What was delivered still counts only what we delivered. The facts list the
+  pages others published first, when `.migration/team.json` says who's on our team.
 
 ## Skeleton
 

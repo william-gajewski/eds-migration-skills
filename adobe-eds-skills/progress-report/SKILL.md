@@ -55,6 +55,9 @@ folder outside the repository, since they hold sign-in domains and page paths fo
 - **The site,** from the audit log: pages, fragments and sheets previewed, published, unpublished or
   deleted, by our team or others. The log's history since day 1 tells first publications from
   republications. Pages on preview but not published, pages live per section, and code deployments.
+  A page is what `kindOf` in shared/urls says: modal pages and other fragments aren't, the same
+  rule project-outtake's facts use. With the admin API's log, pages the query index lists that the
+  log doesn't reach back to count as live too; an export (`--log-file`) counts only what it holds.
 - **Live checks:** every path published or unpublished in the span is fetched on the `aem.live` host:
   live, redirected (a redirects row covers the page), or not found. Pages only on preview are
   checked on preview.
@@ -63,7 +66,9 @@ folder outside the repository, since they hold sign-in domains and page paths fo
 
 Read the warnings first. If our team isn't set, nothing is attributed: show the person the sign-ins
 table, ask which are ours, write `.migration/team.json`, and run the script again. Don't guess from
-the domains, because the client's own staff and other agencies are in the same table.
+the domains, because the client's own staff and other agencies are in the same table. If a warning
+says the live host may not be this project's site, settle that before writing: ask the person, or
+run again with the `--org` and `--site` it names.
 
 ### 2. Read what the evidence points to
 
