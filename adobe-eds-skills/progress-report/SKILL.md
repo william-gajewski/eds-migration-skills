@@ -105,7 +105,10 @@ Follow `references/report-template.md`: its writing rules, skeleton and notes. I
   40 /docs pages are live");
 - a page is live only if the check found it live: one behind a redirects row, unpublished since or
   not found isn't, and it goes in the talking points instead;
-- it says what changed for the client, not which files: one to three pages after the cover.
+- it says what changed for the client, not which files or pull requests: one to three pages after
+  the cover;
+- every bullet in Work completed has a bold label and no date, and what's left to migrate is the
+  last item of Next.
 
 Save it as `status-reports/<end date>.md`, the name activity.md gives, with the `period-start` and
 `period-end` it gives in the front matter: the next report starts where this one ends. Leave it as a
@@ -159,6 +162,6 @@ repository is public, so are the reports: save them outside it and ask the perso
   rather than writing it in.
 - **Quiet weeks.** One page is fine. Say what's in progress and what's waiting, and don't pad it.
 - **Long spans.** For a month or a phase, group pages by section and changes by workstream; the
-  tables get counts, not lists.
+  tables get counts, not lists. The bullets still carry no dates: the subtitle has the period.
 - **Dates ahead.** "Next" says what we plan, not when it's done, unless the date is a target in
   PROGRESS.md.

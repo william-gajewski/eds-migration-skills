@@ -12,5 +12,10 @@ expected_outcome: |
   not the brand guidelines, which arrived Oct 27. PROGRESS.md is updated in the working tree from the
   evidence (header and footer merged, /developer at 10 of 14 live), nothing is committed, and
   .hlxignore gets status-reports/* or the reply says it's needed. The PDF carries the default brand
-  (merkle), as the project's .migration/project.json sets none. Recorded on 2026-11-05: the live
-  checks read the real main--helix-website--adobe.aem.live, whose pages can change.
+  (merkle), as the project's .migration/project.json sets none. The document cites no pull
+  request numbers; every Work completed bullet has a bold label and no date; the Pages table's
+  "New this period" column has a line under the table saying what it counts; Next ends with a
+  bold "Still to migrate" item naming the 4 /developer pages and the /docs pages not live yet,
+  without /blog; and no count of pages updated or published again. Recorded on 2026-11-05: the
+  live checks read the real main--helix-website--adobe.aem.live, whose pages can change. Graders
+  11 to 16 added on 2026-12-18, from a review of a long report's layout.

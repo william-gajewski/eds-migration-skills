@@ -24,10 +24,14 @@ the call, so the summary has to stand on its own.
 
   Don't upgrade a status because the plan, the previous report or someone's memory says so.
 - **Plain words.** Say what changed for the client, not which files: "the menu works on phones",
-  not "blocks/header CSS". A pull request number can follow in parentheses, for their developers.
+  not "blocks/header CSS". No pull request numbers, commit ids or branch names: most readers can't
+  use them, and the evidence stays in activity.md. Say "changes", not "pull requests".
 - **Numbers with their basis.** "Eight pages went live for the first time, all checked on Nov 2."
   Counts of pages come from the audit log and the checks, not from the tracker's last figure.
-- **Dates** as "Nov 3". The period is in the subtitle; don't repeat it in every section.
+  Pages published again aren't counted as updated: a republish isn't always a change.
+- **Dates** as "Nov 3", and only where the date is the news: a decision, a fix, an ask, a target, a
+  status that moved, when the checks ran. Work completed has none, not even a range: the period is
+  in the subtitle.
 - **Bad news plainly.** A slipped milestone, a blocker or a regression, with what we're doing about
   it. Leave the judgment of risk to the person (see the talking points).
 - **Names:** "Edge Delivery Services", never the acronym, and "Document Authoring".
@@ -52,7 +56,7 @@ one thing we need from you most.>
 
 | This period | |
 |:------------------------|:----------------------------------------------------|
-| Pages | <n> live for the first time, <n> updated (checked on <date>) |
+| Pages | <n> live for the first time (checked on <date>) |
 | Changes released | <n>: <three or four words each> |
 | Milestones | <nearest milestone: target, and what's left> |
 | Waiting on you | <n> items |
@@ -69,19 +73,23 @@ one thing we need from you most.>
 
 Moved this period:
 
-- **<deliverable>** (<workstream>): <was> to <now>. <evidence in a few words>.
+- **<deliverable>** (<workstream>): <was> to <now>. <evidence in a few words, with its date: "released Oct 26">.
 
 # Work completed
 
 ## <Workstream, in the tracker's order>
 
-- <an outcome the client would recognize, with its evidence: "the header menu works on phones (#14)">
+- **<Section or feature>:** <what's done, as the client would recognize it: "**Header:** the menu
+  works on phones">
 
 # Pages
 
 | Section | Live now | In scope | New this period |
 |:--------------------|--------:|--------:|:---------------------------------|
 | </section> | <n> | <n> | <n, or the pages when there are few> |
+
+"New this period" counts the pages we put live for the first time in this period; pages your team
+or others published count only in "Live now". <Checked on <date>.>
 
 <Pages on preview for your review, if any.>
 
@@ -93,7 +101,7 @@ Moved this period:
 
 | Issue | Impact | Status |
 |:----------------------------|:----------------------------|:--------------------|
-| <what> | <what it affected> | <fixed (#n), or what we're doing> |
+| <what> | <what it affected> | <fixed, and when, or what we're doing> |
 
 # Waiting on you
 
@@ -105,6 +113,8 @@ Moved this period:
 
 1. <What we plan next: what the last report's "Next" didn't finish, work in progress, the nearest
    milestone's open deliverables.>
+2. **Still to migrate:** <what's left, by section, with counts: "the other 120 /news articles; the
+   /careers section (45 pages), once you choose its template">
 ```
 
 ## Notes on the sections
@@ -115,12 +125,17 @@ Moved this period:
   status, then what moved this period with its evidence. Without a tracker, drop the section and
   say in the reply that one would add it.
 - **Work completed:** grouped by the tracker's workstreams, in its order, so the client can follow
-  one thread from week to week. Each bullet is an outcome. Merge small changes into one bullet; a
-  week of fixes on one template is one line.
+  one thread from week to week. When the new site brings several existing sites together, the
+  summary says so and each site's group is headed by its address (shop.acme.example). Each bullet
+  is one section or feature: a bold label, then what's done. Merge small changes into their bullet
+  (a week of fixes on one template is one line), and give two outcomes two bullets. Every group
+  takes this form, one with a single bullet too. No dates: see the writing rules.
 - **Pages:** live counts by section come from the audit log, minus pages the checks didn't find
   live; the scope comes from the tracker or the migration checklist. Name the pages when there are
   a few, count them when there are many. Pages the client's team published count in "Live now" but
-  not in what we did. Drafts, the block library and fragments (modal pages among them) stay out.
+  not in what we did. Keep "New this period" (activity.md's "New, ours") and the line under the
+  table that says what it counts. Drafts, the block library and fragments (modal pages among them)
+  stay out. What's left to migrate goes in Next, not here.
 - **Decisions:** only those the client took part in or needs to know, from the log's "Decided"
   lines. Internal ones stay in the log.
 - **Issues:** what the client would notice or asked about, found and fixed in the period, or still
@@ -128,7 +143,11 @@ Moved this period:
 - **Waiting on you:** the open items from PROGRESS.md's "Waiting on the client", oldest first. Not
   items marked Received or Not needed. If there's nothing, say "Nothing this week".
 - **Next:** compare with the previous report's "Next". Carry over what isn't done, and say so in a
-  word ("still in progress"). No dates unless PROGRESS.md holds them as targets.
+  word ("still in progress"). No dates unless PROGRESS.md holds them as targets. While pages are
+  left to migrate, the last item is **Still to migrate**: each section not fully live, with a
+  count, naming the part that's left where some of it is done ("the other 120 /news articles") so
+  it never contradicts Work completed, and what it waits for in "Waiting on you". Sections decided
+  out of scope aren't in it.
 - **Empty sections:** leave them out, except "Waiting on you".
 
 ## Talking points (in the reply, not the document)

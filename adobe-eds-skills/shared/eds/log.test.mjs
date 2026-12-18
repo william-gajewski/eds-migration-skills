@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  firstPublished, folderPath, liveAt, notInLog, pathActions, published, readLog, whoFrom,
+  firstPublished, folderPath, liveAt, notInLog, pathActions, published, readLog, waitingOnPreview, whoFrom,
 } from './log.mjs';
 
 const MIN = 60000;
@@ -52,6 +52,21 @@ test('liveAt and firstPublished', () => {
   assert.equal(liveAt(a, 1500), false, 'only previewed by then');
   assert.equal(firstPublished(a).t, 2000);
   assert.equal(firstPublished([{ t: 1, route: 'preview', method: 'POST' }]), null);
+});
+
+test('waitingOnPreview: a preview in the span that no publish or delete came after', () => {
+  const at = (t, route, method = 'POST') => ({ t, route, method });
+  const span = [100, 200];
+  const waits = (actions) => waitingOnPreview(actions, ...span)?.t ?? null;
+  assert.equal(waits([at(150, 'preview')]), 150);
+  assert.equal(waits([at(150, 'preview'), at(160, 'preview', 'DELETE')]), null, 'previewed, then deleted: nothing waits on preview');
+  assert.equal(waits([at(150, 'preview'), at(160, 'preview', 'DELETE'), at(170, 'preview')]), 170, 'previewed again after the delete');
+  assert.equal(waits([at(150, 'preview'), at(160, 'live')]), null, 'published in the span');
+  assert.equal(waits([at(50, 'live'), at(150, 'preview')]), 150, 'newer than what is live');
+  assert.equal(waits([at(50, 'preview', 'DELETE'), at(150, 'preview')]), 150, 'a delete before the preview does not count');
+  assert.equal(waits([at(150, 'preview'), at(160, 'live', 'DELETE')]), 150, 'an unpublish leaves the preview');
+  assert.equal(waits([at(50, 'preview')]), null, 'previewed only before the span');
+  assert.equal(waits([at(150, 'preview'), at(250, 'preview', 'DELETE')]), 150, 'a delete after the span is not seen');
 });
 
 test('published: what the log or the index says is published, each path once, with its kind', () => {

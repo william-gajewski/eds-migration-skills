@@ -92,6 +92,20 @@ export const liveAt = (actions, t = Infinity) => actions.filter((x) => x.route =
 // its first publication, or null
 export const firstPublished = (actions) => actions.find((x) => x.route === 'live' && x.method === 'POST') || null;
 
+// the preview still waiting for a publish at `end`: the last preview before `end`, when the path
+// was previewed from `start` on and not published in that time, and no publish and no delete came
+// after that preview. Else null. Actions oldest first, as pathActions gives them.
+export function waitingOnPreview(actions, start = -Infinity, end = Infinity) {
+  const upTo = actions.filter((x) => x.t < end);
+  const isPreview = (x) => x.route === 'preview' && x.method !== 'DELETE';
+  const isPublish = (x) => x.route === 'live' && x.method === 'POST';
+  const isDelete = (x) => x.route === 'preview' && x.method === 'DELETE';
+  const during = upTo.filter((x) => x.t >= start);
+  if (!during.some(isPreview) || during.some(isPublish)) return null;
+  const last = upTo.filter(isPreview).pop();
+  return upTo.some((x) => x.t > last.t && (isPublish(x) || isDelete(x))) ? null : last;
+}
+
 // what the log and the query index say is published, each path once, with its kind:
 // [{ path, kind, inLog, inIndex, first }]. inLog: the log's last live action is a publish. A path
 // the log saw unpublished that the index still lists stays in, with inLog false: a check on live
