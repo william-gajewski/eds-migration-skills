@@ -32,7 +32,7 @@ import path from 'node:path';
 import { githubReader } from '../../shared/eds/github.mjs';
 import { checkPath } from '../../shared/eds/live.mjs';
 import {
-  notInLog, pathActions, readLog, whoFrom,
+  notInLog, pathActions, readLog, waitingOnPreview, whoFrom,
 } from '../../shared/eds/log.mjs';
 import { NOTES, siteCheck, siteOf } from '../../shared/eds/site.mjs';
 import { pacedFetch } from '../../shared/script/fetch.mjs';
@@ -479,12 +479,11 @@ function readSite(entries) {
     }
     const pub = during.filter((x) => act(x) === 'published');
     const unpub = during.filter((x) => act(x) === 'unpublished');
-    const prev = during.filter((x) => act(x) === 'previewed');
     const del = during.filter((x) => act(x) === 'deleted');
     const publishedBefore = upTo(start.getTime()).some((x) => act(x) === 'published');
     const lastPub = upTo(end.getTime()).filter((x) => act(x) === 'published').pop();
-    const lastPrev = upTo(end.getTime()).filter((x) => act(x) === 'previewed').pop();
-    const short1 = (x) => (x ? { at: new Date(x.t).toISOString(), who: x.who, domain: x.domain } : null);
+    const waiting = waitingOnPreview(list, start.getTime(), end.getTime());
+    const short1 =(x) => (x ? { at: new Date(x.t).toISOString(), who: x.who, domain: x.domain } : null);
     items.push({
       path: p,
       kind: kindOf(p),
@@ -496,8 +495,8 @@ function readSite(entries) {
       times: pub.length,
       unpublished: unpub.length && !liveAtEnd ? short1(unpub[unpub.length - 1]) : null,
       deleted: del.length ? short1(del[del.length - 1]) : null,
-      // previewed in the span and newer than what's live: waiting to be published (or reviewed)
-      onPreview: prev.length && !pub.length && (!lastPub || lastPrev.t > lastPub.t) ? { ...short1(prev[prev.length - 1]), everLive: Boolean(lastPub) } : null,
+      // previewed in the span, and no publish or delete since: waiting to be published (or reviewed)
+      onPreview: waiting ? { ...short1(waiting), everLive: Boolean(lastPub) } : null,
     });
   });
   return {
@@ -711,8 +710,8 @@ async function main() {
     else if (pub.length || pre.length) md.push('The live checks didn\'t run, so "live now" is only what the audit log says.', '');
     if (problems.length) md.push('### Problems the checks found', '', ...problems.map((x) => `- ${x.path}: ${x.problem}.`), '');
     if (activity.sections.length) {
-      md.push('### Pages live by section', '', `From the audit log since ${ymd(historyFrom)}${log.indexOnly ? `, and ${log.indexOnly} pages the query index lists that the log doesn't reach back to` : ''}, less pages the checks didn't find live. "First" counts pages first published in the span that are still live.`, '',
-        '| Section | Live at the start | Live now | First, ours | First, others |', '|:--------------------|----:|----:|----:|----:|');
+      md.push('### Pages live by section', '', `From the audit log since ${ymd(historyFrom)}${log.indexOnly ? `, and ${log.indexOnly} pages the query index lists that the log doesn't reach back to` : ''}, less pages the checks didn't find live. "New" counts pages published for the first time in the span that are still live: "New, ours" is the report's "New this period".`, '',
+        '| Section | Live at the start | Live now | New, ours | New, others |', '|:--------------------|----:|----:|----:|----:|');
       activity.sections.slice(0, LIST).forEach((x) => md.push(`| ${x.section} | ${x.atStart} | ${x.atEnd} | ${x.firstOurs || ''} | ${x.firstOthers || ''} |`));
       md.push('');
     }
