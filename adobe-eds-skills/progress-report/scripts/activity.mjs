@@ -39,6 +39,7 @@ import { pacedFetch } from '../../shared/script/fetch.mjs';
 import { DESKTOP_UA, parseArgs, pool } from '../../shared/script/script.mjs';
 import { SIGN_IN, loadToken } from '../../shared/script/token.mjs';
 import { kindOf, sectionOf } from '../../shared/urls/urls.mjs';
+import { STATUSES, parseTracker, stripComments } from './lib/tracker.mjs';
 
 const UA = { 'User-Agent': DESKTOP_UA };
 const REPORTS = 'status-reports';
@@ -295,7 +296,6 @@ function readGit() {
 }
 
 // ---- the notes: PROJECT-LOG.md and PROGRESS.md ----
-const stripComments = (t) => lf(t).replace(/<!--[\s\S]*?-->/g, '');
 function parseLog(text) {
   const out = [];
   let date = null;
@@ -313,43 +313,6 @@ function parseLog(text) {
     else last = null;
   });
   return out;
-}
-
-const STATUSES = ['not started', 'in progress', 'in review', 'done', 'blocked', 'dropped', 'open', 'received', 'not needed'];
-function parseTracker(text) {
-  const sections = [];
-  const problems = [];
-  let cur = null;
-  let header = null;
-  stripComments(text).split('\n').forEach((line, i) => {
-    const h = line.match(/^##\s+(.+?)\s*#*\s*$/);
-    if (h) {
-      const title = h[1].trim();
-      let kind = 'workstream';
-      if (/milestone/i.test(title)) kind = 'milestones';
-      else if (/waiting/i.test(title)) kind = 'waiting';
-      cur = { title, kind, rows: [] };
-      sections.push(cur);
-      header = null;
-      return;
-    }
-    if (!/^\s*\|/.test(line)) { header = null; return; }
-    if (!cur) return;
-    const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
-    if (cells.every((c) => /^:?-+:?$/.test(c))) return;
-    if (!header) { header = cells.map((c) => c.toLowerCase()); return; }
-    const row = {};
-    header.forEach((k, j) => { row[k] = cells[j] ?? ''; });
-    if (!('status' in row)) return;
-    const raw = row.status;
-    const norm = raw.toLowerCase().replace(/[*_`]/g, '').trim();
-    const status = STATUSES.find((s) => norm === s || norm.startsWith(`${s} `) || norm.startsWith(`${s}:`) || norm.startsWith(`${s},`)) || norm;
-    if (!STATUSES.includes(status)) problems.push(`line ${i + 1}: "${raw}" isn't a status this skill knows (${STATUSES.join(', ')})`);
-    cur.rows.push({
-      item: cells[0], status, raw, updated: row.updated || '', target: row.target || '', needs: row.needs || row['needed for'] || '', evidence: row.evidence || row.notes || row.source || '', asked: row.asked || '', from: row['from (role)'] || row.from || '',
-    });
-  });
-  return { sections: sections.filter((s) => s.rows.length), problems };
 }
 
 function readNotes(g) {

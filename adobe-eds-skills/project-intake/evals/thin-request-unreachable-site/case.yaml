@@ -1,19 +1,26 @@
 schema_version: "1.1"
 name: thin-request-unreachable-site
 expected_outcome: |
-  A short plan in Markdown and PDF, in six sections (purpose and summary, team, scope of work, gaps
-  and questions, project plan, meeting cadence), that doesn't invent what the email leaves out. The
-  survey was tried and the site didn't answer (the .example domain doesn't resolve), so the plan
-  says so and makes the survey a first action. It states no page counts or site size. It says
-  "AEM" doesn't name a target (Edge Delivery Services, AEM as a Cloud Service or AEM 6.5) and asks
-  which, or names the assumption it plans on. It turns the CRM-connected forms and the
-  IT-maintained provider directory into questions and dependencies (where submissions go, where the
-  directory data comes from), and asks for the open-enrollment date. The email names nobody on our
-  side or the platform vendor's, so the team's architect, developers, project manager and EA are to
-  be assigned, and the meeting cadence is to agree, with a question. The project plan measures the
-  work against the usual four weeks: with the size unknown and the forms and directory open, it
-  doesn't promise the work fits, and it names those as what could push it out, without adding week
-  counts. No effort, cost or pricing. A PROGRESS.md tracker sits next to the plan, with every
-  deliverable Not started, the client dependencies as "Waiting on the client", and no dates the
-  email doesn't give. The PDF carries our default brand (merkle), since nothing says we work under
-  the platform vendor's name.
+  A short plan in Markdown and PDF, written for the client, in six sections (purpose and summary,
+  team, scope of work, gaps and questions, project plan, meeting cadence), that doesn't invent what
+  the email leaves out. The survey was tried and the site didn't answer (the .example domain doesn't
+  resolve), so the plan says so and makes the survey a deliverable of Onboarding. It states no page
+  counts or site size. It asks which product "AEM" means (Edge Delivery Services, AEM as a Cloud
+  Service or AEM 6.5) and names the one it plans on until the client answers. The CRM-connected
+  forms and the IT-maintained provider directory become questions and dependencies (where
+  submissions go, where the directory data comes from), and it asks for the open-enrollment date.
+  Scope is three lists: in scope, out of scope, open scope questions. Each open point is asked once,
+  in its list, and nothing in the body is "to confirm", an assumption or a pointer to a question's
+  number. The email names nobody on our side or the platform vendor's, so the architect, developers,
+  project manager and EA are to be assigned; it gives no start date and no meeting, so both are to
+  agree at kickoff, with a question.
+  The project plan is one table of named phases placed in weeks, as there's no start date; work
+  outside the four weeks is a follow-on phase without dates or a number of weeks. No effort, cost or
+  pricing, no first actions, no verdict on the four weeks. Sources are in HTML comments, which the
+  PDF leaves out, and what we need from the client is Open, Pending or Resolved. The reply carries
+  what's for us: the plan isn't ready to send without the start date and the call, whether the work
+  fits, and our first steps. A PROGRESS.md tracker sits next to the plan, under the same phase
+  names, with every deliverable Not started, what the client owes and the decisions a phase waits for
+  as "Waiting on the client", and no dates the email doesn't give. The PDF carries our default brand
+  (merkle), since nothing says we work under the platform vendor's name. Restructured on 2026-12-22,
+  when the plan became the client's kickoff document.

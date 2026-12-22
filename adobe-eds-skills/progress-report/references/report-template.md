@@ -67,17 +67,17 @@ one thing we need from you most.>
 |:----------------------|:----------|:------------|:-------------------------------------|
 | <from PROGRESS.md> | <date or -> | <status> | <what's done, what's left, what's blocked> |
 
-| Workstream | Done | In progress | Not started |
+| Phase | Done | In progress | Not started |
 |:--------------------------|-------:|-------:|-------:|
-| <n. name> | <n> | <n> | <n> |
+| <name, as in PROGRESS.md> | <n> | <n> | <n> |
 
 Moved this period:
 
-- **<deliverable>** (<workstream>): <was> to <now>. <evidence in a few words, with its date: "released Oct 26">.
+- **<deliverable>** (<phase>): <was> to <now>. <evidence in a few words, with its date: "released Oct 26">.
 
 # Work completed
 
-## <Workstream, in the tracker's order>
+## <Phase, in the tracker's order>
 
 - **<Section or feature>:** <what's done, as the client would recognize it: "**Header:** the menu
   works on phones">
@@ -105,9 +105,10 @@ or others published count only in "Live now". <Checked on <date>.>
 
 # Waiting on you
 
-| Needed | For | Asked |
-|:----------------------------|:--------------------------|:----------|
-| <open item from PROGRESS.md> | <what it holds up> | <Mon D> |
+| Needed | For | Asked | Status |
+|:----------------------------|:------------------------|:----------|:--------------------|
+| <item from PROGRESS.md> | <what it holds up> | <Mon D> | Open |
+| <item from PROGRESS.md> | <what it holds up> | <Mon D> | Pending: promised for <Mon D> |
 
 # Next
 
@@ -121,10 +122,11 @@ or others published count only in "Live now". <Checked on <date>.>
 
 - **Summary:** someone who reads only this should know whether the project is moving and what
   they owe. Lead with outcomes ("the developer hub is nearly complete"), not activity counts.
-- **Milestones:** from PROGRESS.md. Dated milestones first, then each workstream's deliverables by
-  status, then what moved this period with its evidence. Without a tracker, drop the section and
-  say in the reply that one would add it.
-- **Work completed:** grouped by the tracker's workstreams, in its order, so the client can follow
+- **Milestones:** from PROGRESS.md. Dated milestones first, then each phase's deliverables by
+  status, then what moved this period with its evidence. Phases go by the names the tracker has,
+  which are the work plan's, here and in Work completed; one with no dates yet is marked
+  "(follow-on)". Without a tracker, drop the section and say in the reply that one would add it.
+- **Work completed:** grouped by the tracker's phases, in its order, so the client can follow
   one thread from week to week. When the new site brings several existing sites together, the
   summary says so and each site's group is headed by its address (shop.acme.example). Each bullet
   is one section or feature: a bold label, then what's done. Merge small changes into their bullet
@@ -140,8 +142,9 @@ or others published count only in "Live now". <Checked on <date>.>
   lines. Internal ones stay in the log.
 - **Issues:** what the client would notice or asked about, found and fixed in the period, or still
   open with what we're doing. Internal tooling problems stay out.
-- **Waiting on you:** the open items from PROGRESS.md's "Waiting on the client", oldest first. Not
-  items marked Received or Not needed. If there's nothing, say "Nothing this week".
+- **Waiting on you:** the Open and Pending items from PROGRESS.md's "Waiting on the client", oldest
+  first, a Pending one with what was promised and when. Not items marked Resolved (Received or Not
+  needed in an older tracker). If there's nothing, say "Nothing this week".
 - **Next:** compare with the previous report's "Next". Carry over what isn't done, and say so in a
   word ("still in progress"). No dates unless PROGRESS.md holds them as targets. While pages are
   left to migrate, the last item is **Still to migrate**: each section not fully live, with a

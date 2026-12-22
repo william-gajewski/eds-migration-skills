@@ -95,7 +95,7 @@ EOF
 L1028=$(cat <<'EOF'
 ## 2026-10-28
 
-- **Waiting on:** the analytics property ID for the production domain, from the client's analytics team, since Oct 28. The tag manager change (#16) needs it before go-live.
+- **Waiting on:** the analytics property ID for the production domain, from the client's analytics team, asked for on Oct 28; they promised it for Nov 6. The tag manager change (#16) needs it before go-live.
 EOF
 )
 L1030=$(cat <<'EOF'
@@ -118,7 +118,7 @@ TRACKER_HEAD=$(cat <<'EOF'
 
 What we deliver for Example Learning and where each part stands, from the work plan of September 28, 2026. The `progress-report` skill reads this file for each status report and proposes changes from the evidence. Change a row when its status changes, and put the why in PROJECT-LOG.md.
 
-<!-- Statuses: Not started, In progress, In review (on preview, waiting for the client's sign-off), Done, Blocked (say on what), Dropped (cite the decision in PROJECT-LOG.md). Waiting on the client: Open, Received, Not needed. Target: a date the client gave or agreed, else "-". Updated: when the status last changed. -->
+<!-- Statuses: Not started, In progress, In review (on preview, waiting for the client's sign-off), Done, Blocked (say on what), Dropped (cite the decision in PROJECT-LOG.md). Waiting on the client: Open, Pending (promised, with the date), Resolved (received, decided or not needed, with the date). Target: a date the client gave or agreed, else "-". Updated: when the status last changed. -->
 EOF
 )
 
@@ -222,10 +222,10 @@ commit "2026-09-28T16:00:00+0000" "$LEAD" -m "Migration starter kit"
 
 | Milestone | Target | Needs | Status | Updated | Source |
 |:---|:---|:---|:---|:---|:---|
-| Developer docs live | 2026-11-13 | 2. Foundation (header, footer, docs page template); 3. Migration (/developer) | Not started | 2026-09-28 | SOW, milestone 1 |
-| Full site launch | 2027-01-15 | All workstreams | Not started | 2026-09-28 | SOW, milestone 2 |
+| Developer docs live | 2026-11-13 | Core build (header, footer, docs page template); Page migration (/developer) | Not started | 2026-09-28 | SOW, milestone 1 |
+| Full site launch | 2027-01-15 | All phases | Not started | 2026-09-28 | SOW, milestone 2 |
 
-## 1. Mobilize
+## Onboarding
 
 Done when: the team has access, every legacy page is in the inventory, and the redirects routine runs.
 
@@ -235,7 +235,7 @@ Done when: the team has access, every legacy page is in the inventory, and the r
 | Content and template inventory | Not started | 2026-09-28 | |
 | Redirects to the legacy site | Not started | 2026-09-28 | |
 
-## 2. Foundation
+## Core build
 
 Done when: the header, footer and page templates match the legacy site at each breakpoint.
 
@@ -246,7 +246,7 @@ Done when: the header, footer and page templates match the legacy site at each b
 | Docs page template, with sidebar navigation | Not started | 2026-09-28 | |
 | Search | Not started | 2026-09-28 | |
 
-## 3. Migration
+## Page migration
 
 Done when: every page in scope is live, and the redirects send the rest to the legacy site.
 
@@ -256,7 +256,7 @@ Done when: every page in scope is live, and the redirects send the rest to the l
 | /docs section (40 pages) | Not started | 2026-09-28 | |
 | /blog section (60 pages) | Not started | 2026-09-28 | |
 
-## 4. Quality and launch
+## Accessibility, SEO and launch
 
 Done when: each template passes the accessibility checks and the go-live checklist is complete.
 
@@ -269,7 +269,7 @@ Done when: each template passes the accessibility checks and the go-live checkli
 
 | Needed | From (role) | Needed for | Asked | Status |
 |:---|:---|:---|:---|:---|
-| Brand guidelines (fonts, colors, logo files) | Marketing | 2. Foundation | - | Open |
+| Brand guidelines (fonts, colors, logo files) | Marketing | Core build | - | Open |
 EOF
 } > PROGRESS.md
 commit "2026-09-30T15:00:00+0000" "$LEAD" -m "Progress tracker from the work plan"
@@ -301,10 +301,10 @@ merge_pr "2026-10-22T15:00:00+0000" "$LEAD" 13 hero-phones "Hero: shorter on pho
 
 | Milestone | Target | Needs | Status | Updated | Source |
 |:---|:---|:---|:---|:---|:---|
-| Developer docs live | 2026-11-13 | 2. Foundation (header, footer, docs page template); 3. Migration (/developer) | In progress | 2026-10-06 | SOW, milestone 1 |
-| Full site launch | 2027-01-15 | All workstreams | Not started | 2026-09-28 | SOW, milestone 2 |
+| Developer docs live | 2026-11-13 | Core build (header, footer, docs page template); Page migration (/developer) | In progress | 2026-10-06 | SOW, milestone 1 |
+| Full site launch | 2027-01-15 | All phases | Not started | 2026-09-28 | SOW, milestone 2 |
 
-## 1. Mobilize
+## Onboarding
 
 Done when: the team has access, every legacy page is in the inventory, and the redirects routine runs.
 
@@ -314,7 +314,7 @@ Done when: the team has access, every legacy page is in the inventory, and the r
 | Content and template inventory | Done | 2026-10-09 | MIGRATION-CHECKLIST.md |
 | Redirects to the legacy site | Done | 2026-10-12 | /redirects published Oct 12 |
 
-## 2. Foundation
+## Core build
 
 Done when: the header, footer and page templates match the legacy site at each breakpoint.
 
@@ -325,7 +325,7 @@ Done when: the header, footer and page templates match the legacy site at each b
 | Docs page template, with sidebar navigation | Not started | 2026-09-28 | |
 | Search | Not started | 2026-09-28 | |
 
-## 3. Migration
+## Page migration
 
 Done when: every page in scope is live, and the redirects send the rest to the legacy site.
 
@@ -335,7 +335,7 @@ Done when: every page in scope is live, and the redirects send the rest to the l
 | /docs section (40 pages) | In progress | 2026-10-15 | 3 of 40 live; 2 on preview for sign-off |
 | /blog section (60 pages) | Not started | 2026-09-28 | |
 
-## 4. Quality and launch
+## Accessibility, SEO and launch
 
 Done when: each template passes the accessibility checks and the go-live checklist is complete.
 
@@ -348,8 +348,8 @@ Done when: each template passes the accessibility checks and the go-live checkli
 
 | Needed | From (role) | Needed for | Asked | Status |
 |:---|:---|:---|:---|:---|
-| Brand guidelines (fonts, colors, logo files) | Marketing | 2. Foundation | 2026-10-05 | Open |
-| Sign-off on the first /docs pages, on preview | Content lead | 3. Migration: /docs | 2026-10-21 | Open |
+| Brand guidelines (fonts, colors, logo files) | Marketing | Core build | 2026-10-05 | Open |
+| Sign-off on the first /docs pages, on preview | Content lead | Page migration: /docs | 2026-10-21 | Open |
 EOF
 } > PROGRESS.md
 write_log "$L1021" "$L1014" "$L1005" "$L1001" "$L0928"

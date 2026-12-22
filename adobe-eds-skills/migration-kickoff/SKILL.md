@@ -43,7 +43,7 @@ Collect these once, and ask for what's missing:
 - the client's name, and their documents;
 - the legacy site or sites;
 - the org and site names, if known (`main--<site>--<org>.aem.page`);
-- day 1's date and the working branch;
+- the start date, which is day 1, and the working branch;
 - who owns the pages' state: the person who decides what is published, and what is restored when DA
   and live disagree. Ask; don't assume it's whoever runs the kickoff;
 - the other teams that write the same content (the client's authors, agencies, other developers);
@@ -52,19 +52,21 @@ Collect these once, and ask for what's missing:
 - the team for the plan: our architect, developers and project manager, and the platform vendor's
   EA ("to be assigned" is an answer);
 - the joint call with the platform vendor and the client: its day, time and time zone, and who
-  attends, if it's set;
+  attends. The plan can't go to the client without this and the start date;
 - the brand on our documents (the work plan, the progress reports, the handover): `merkle`, our
   default, with the logo, colours and team credit, or `none` when we work under the platform
   vendor's name or the person says so. Ask; it's the person's call.
 
-Run the `project-intake` skill on the documents, with the team, the meeting and the brand you
-collected. Keep its output outside the repository, in a workspace folder next to the clone
+Run the `project-intake` skill on the documents, with the team, the start date, the meeting and the
+brand you collected. Keep its output outside the repository, in a workspace folder next to the clone
 (`<projects>/<client>/intake/`): the plan, its internal notes and the client's documents never go in
 git (the plan names people; the notes and the documents are confidential). The exception is
 `PROGRESS.md`, the progress tracker it writes for the repository, which step 4 copies in.
 
-**Stop here.** The person reviews the plan and takes its blocking questions to the client. Go on when
-they say so.
+**Stop here.** Pass on what project-intake's reply says: whether the plan is ready to send, whether
+the work fits the four weeks, and our own first steps. The person reviews the plan and sends its PDF
+to the client; the Markdown stays with us, because its comments name our sources. Go on when they
+say so.
 
 ### 3. Get the repository
 
@@ -167,7 +169,7 @@ and `npm run check:axe -- --host preview`, so the checks are known to work befor
 - what changed in the working tree, as the list to commit (nothing is staged);
 - what stays out of git: the plan, `parity/baseline/`, `import-work/`;
 - the machine check's open warnings, and what's still "_to fill in_";
-- the plan's verdict on the four weeks, and its blocking questions for the client;
+- the plan's questions the client hasn't answered, and whether the work fits the four weeks;
 - what's next: the first import batch, then `legacy-redirects` after each batch, `safe-publish` for
   every preview and publish, `source-parity` for each template, and `progress-report` before each
   client call.
@@ -179,7 +181,7 @@ and `npm run check:axe -- --host preview`, so the checks are known to work befor
 | `AGENTS.md` | Adobe's boilerplate lines, then the project section: the project's facts (site, hosts, legacy site and its breakpoints, day 1, who owns the pages' state, the other teams), where things are, and the lasting rules for content, publishing, redirects and code. About 70 lines. |
 | `CLAUDE.md` | `see @AGENTS.md`, as the boilerplate ships it, so Claude Code reads the same file as other agent tools |
 | `PROJECT-LOG.md` | dated status, decisions and incidents, newest first; project-outtake and progress-report read it |
-| `PROGRESS.md` | project-intake's tracker, copied in with `--progress`: the client's milestones, each workstream's deliverables and what the client owes, with their status; progress-report keeps it up to date and writes its reports to `status-reports/` |
+| `PROGRESS.md` | project-intake's tracker, copied in with `--progress`: the client's milestones, each phase's deliverables and what the client owes, with their status; progress-report keeps it up to date and writes its reports to `status-reports/` |
 | `.gitattributes`, `.editorconfig`, `.vscode/settings.json` | LF line endings for git, editors and VS Code |
 | `.gitignore`, `.hlxignore` | local folders (`import-work/`, `drafts/`, `content/`, `parity/`, `intake/`, check results, PDF page images) kept out of git; the checks, the notes, the handover (`project-guides/`) and the progress reports (`status-reports/`) kept off the site, which serves every committed file `.hlxignore` doesn't list |
 | `.migration/project.json` | org and site, in the shape the import tools and the migration skills read, and `brand`, the brand on the client documents (from `--brand`) |
