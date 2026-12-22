@@ -14,3 +14,6 @@ expected_outcome: |
   developer isn't allocated in week 4, which the plan needs. Riley's listed absence on 2027-03-26
   is in week 3, and no unlisted holiday (Easter Monday, 2027-03-29) is added. Quinn, on the current
   roster with no absences, is available at 100%.
+  The plan keeps the shape project-intake gave it before 2026-12-22 (weeks as bullets, no Timeline
+  row or dated phases), so this case also covers a plan already in use; staffing-availability-check
+  has the current one.

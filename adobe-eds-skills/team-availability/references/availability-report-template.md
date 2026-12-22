@@ -40,7 +40,7 @@ the decision needed. Say when source freshness or missing information limits the
 [Explain any important evidence, access or freshness limitation in brief prose. Do not include
 private share links or credentials.]
 
-# What could move the shared plan
+# Risks for the shared plan
 
 | Affected role | Project week | Anonymized risk |
 |:------------------|:--------------|:----------------|

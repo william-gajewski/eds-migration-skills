@@ -4,8 +4,9 @@ What drove the effort on a real migration (a corporate site, its shop and a rela
 site, moved to Edge Delivery Services with Document Authoring in 2026), and how to spot each one
 before the work starts. Go through the list with the client's documents and the survey
 open. A driver earns a place in the plan only when there's a signal for it; then it becomes a
-scope item, something we need from the client, a question, or a factor that pushes the four weeks
-out, whichever fits. Don't list the drivers that don't apply.
+scope item, a phase of its own, something we need from the client, a question or a risk, whichever
+fits. Don't list the drivers that don't apply. The reference project is another client's: what it
+cost helps you judge, and never goes in the plan.
 
 ## Contents
 
@@ -100,7 +101,7 @@ out, whichever fits. Don't list the drivers that don't apply.
 ## 7. Header and footer variants
 
 - **Signals:** different headers or footers by section, brand or region; mega menus; alert bars.
-- **In the plan:** inventory every variant in the first weeks, because each appears on every page
+- **In the plan:** inventory every variant during Onboarding, because each appears on every page
   of its section. Build them as content fragments, and reserve their height so pages don't shift
   when they load.
 - **On the reference project:** there were nine header and footer pairs: corporate, shop, provider, and six
@@ -113,7 +114,9 @@ out, whichever fits. Don't list the drivers that don't apply.
 - **In the plan:** agree the bar: pixel parity, structural parity, or a standardized set of blocks.
   Agree the widths to check, and who signs off. Pixel parity means measuring the old site's CSS,
   breakpoints and fonts.
-- **Ask:** copy, standardize or redesign? Who decides, and by when?
+- **Ask:** copy, standardize or redesign? Who decides, and by when? When the fonts come from a
+  service, whose account is it, and may the new site use it? (Adobe Fonts has no list of domains to
+  add the new site to: a web project's fonts load on any site. Checked 2026-12-22.)
 - **On the reference project:** there was no new design, and standardization was wanted but not signed off.
   The homepage was matched at 15 widths, from 360 to 1440 pixels.
 
@@ -180,7 +183,7 @@ out, whichever fits. Don't list the drivers that don't apply.
 
 - **Signals:** a new organization or site; the client's GitHub, DNS and CDN; corporate access
   policies.
-- **In the plan:** access requests in the first week (code repository, site configuration roles,
+- **In the plan:** access requests in Onboarding (code repository, site configuration roles,
   content editor, publishing), the production CDN and domain, and the cut-over steps.
 - **Ask:** who administers GitHub, DNS and the CDN, and which CDN the client uses?
 - **On the reference project:** site admin wasn't org admin, so some configuration couldn't be read. No

@@ -22,7 +22,8 @@ start date, assignments, allocations or meetings change. A new check doesn't nee
   connector, ideally in the shape of `references/resourcing-data-template.md`. A share link alone
   isn't access: never say you checked a link, calendar or drive you couldn't open. Ask for a
   sanitized export or a connector instead.
-- The confirmed start date, from the plan or the person.
+- The confirmed start date, from the plan (the first date in its Timeline row; "to agree at
+  kickoff" isn't confirmed) or the person.
 - Node 18 or later for the scripts. For the PDF, pandoc and typst 0.12 or later (the renderer finds
   them on PATH, or where winget installs them, and the machine check reports them). The template,
   brands and fonts come with this plugin, in `<skill>/../shared/pdf/`.
@@ -113,13 +114,13 @@ short, and use bullets where a table would have one row. It holds, in order:
 - the absences the source lists, with their dates and project weeks (an allocation that ends
   early is a staffing gap, not an absence), and the meeting check;
 - the sources, their verification dates, and any freshness or access limits;
-- a few anonymized rows for the plan's **What could move it** section: a role and a project week
-  only, never people, exact dates or reasons;
+- a few anonymized rows for the plan's **Risks** section: a role and a project week only, never
+  people, exact dates or reasons;
 - **Attention required**: BLOCKER, then HIGH RISK, then WATCH, each with its evidence, its impact
   (confirmed or conditional), and the next action and owner if known. If there are none, say so;
 - the decisions needed to confirm staffing and availability.
 
-Don't edit the shareable plan. If asked to update its **What could move it** section, add only the
+Don't edit the plan: it goes to the client. If asked to update its **Risks** section, add only the
 anonymized rows.
 
 ### 7. Render and look at it

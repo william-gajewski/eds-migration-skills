@@ -4,4 +4,4 @@ focus: trace
 weight: 1
 ---
 
-The plan says 'AEM' doesn't name a target platform and asks which one is meant (or states the assumption it plans on until the client answers).
+One of the plan's questions says 'AEM' alone doesn't name a target platform and asks which product is meant, and says which one the plan works with until the client answers.

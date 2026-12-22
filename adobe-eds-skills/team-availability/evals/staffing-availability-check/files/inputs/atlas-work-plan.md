@@ -7,6 +7,12 @@ brand: merkle
 
 # Atlas work plan (fictional)
 
+## Purpose and summary
+
+| Item | Detail |
+|---|---|
+| Timeline | January 4 to January 29, 2027 |
+
 ## Team
 
 | Role | Person | Status | Planned allocation |
@@ -17,11 +23,14 @@ brand: merkle
 
 ## Project plan
 
-- Confirmed project start date: 2027-01-04.
-- Week 1: discovery and initial technical decisions.
-- Week 2: architecture decisions and access review; Avery owns the architecture decisions.
-- Weeks 3-4: implementation and validation.
-- The developer is needed throughout the four weeks at the planned allocation.
+| Phase | Dates | Deliverables | Done when |
+|---|---|---|---|
+| Onboarding | Jan 4 to Jan 8 | Discovery; page inventory; initial technical decisions | The inventory is agreed |
+| Core build | Jan 11 to Jan 15 | Architecture decisions, which Avery owns; access review | The decisions are in the project log |
+| Page migration | Jan 18 to Jan 26 | Pages imported and checked | The pages are reviewed on preview |
+| Accessibility, SEO and launch | Jan 25 to Jan 29 | Validation; launch checks | The pages are live |
+
+The developer is needed throughout the four weeks at the planned allocation.
 
 ## Meeting cadence
 

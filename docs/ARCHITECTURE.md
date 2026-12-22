@@ -26,12 +26,14 @@ A skill folder:
 
 Apart from migration-kickoff, which runs project-intake and other skills' scripts on day 1, the
 skills don't call each other. They hand work on through files in the project's repository (and a
-few outside it), so each one can also run alone.
+few outside it), so each one can also run alone. One script uses another skill's code:
+`project-intake/scripts/schedule.mjs` dates the plan's weeks and calls with team-availability's
+`check()`, so the plan and the availability note count the same days.
 
 | Skill | Reads | Writes |
 |:--|:--|:--|
 | `migration-kickoff` | the client's documents, the legacy site, the machine | runs `project-intake`; the kit (below), `.migration/redirects.config.json` through legacy-redirects' `init.mjs`, and `parity/baseline/` (the legacy site's breakpoints, screenshots and Lighthouse scores) through source-parity's scripts and the kit's checks |
-| `project-intake` | the client's documents; the client's site (`survey.mjs`) | in `intake/<client>/` or a folder the person names: the work plan (Markdown and PDF), internal notes, `PROGRESS.md`, the survey |
+| `project-intake` | the client's documents; the client's site (`survey.mjs`) | in `intake/<client>/` or a folder the person names: the work plan (the PDF for the client; the Markdown, whose comments name the sources, for us), internal notes, `PROGRESS.md`, the survey |
 | `team-availability` | the intake plan (Team, Project plan, Meeting cadence, its brand); the roster and its availability (OOO) data | beside the plan, only outside the repository (`<projects>/<client>/intake/`): the check's input, `<client>-availability.json`, and the internal note (Markdown and PDF) |
 | `source-parity` | our page and the legacy page; for SEO, `.migration/redirects.config.json` and the renamed-URL file | reports in `parity/<page>/` and `parity/seo/` |
 | `import-lint` | `.migration/project.json`, `.migration/redirects.config.json` and the renamed file (legacy origins), `blocks/` on origin/main; DA's documents and files and the redirects sheet (or a local folder of import HTML, `--from`); each image once, the way preview fetches it | a report grouped by fix (Markdown and PDF) in `~/.import-lint/<org>-<site>/<time>/`, or `--out`; nothing in DA |
@@ -76,7 +78,7 @@ nothing from the plugin.
 | `shared/eds/site.mjs` | `siteOf` (the site from the flags, `.migration/project.json`, `fstab.yaml` or the git remote, and which), `siteCheck` (a warning, never a switch, when the live index's newest page is over 60 days older than the last commit or the repository's notes name another site's host), `namedSites`, `NOTES`; `prodHostOf` (the production domain from `--prod`, the site configuration or AGENTS.md's "Production domain:") | progress-report (`activity.mjs`, with the admin API's log), project-outtake (`facts.mjs`) |
 | `shared/eds/live.mjs` | `checkPath`: whether the live or preview host serves a path now, past the cache (live, redirected and where, not found, protected), and with `{ head: true }` its title, description and template (`headFacts`, read up to `</head>`), with `{ body: true }` the page itself; `acceptsOrigin`: one CORS preflight, whether a form's endpoint would take a post from the site (nothing submitted) | progress-report (`activity.mjs`), project-outtake (`facts.mjs`) |
 | `shared/urls/urls.mjs` | the path the import gives a legacy URL, page paths, URL lists and tables in any format, our path for a legacy URL and back, a `/path` argument Git Bash rewrote undone (`unmangle`), what a path on our site is (`kindOf`: page, fragment with modal pages among them, sheet, file, draft, library) and its section (`sectionOf`) | legacy-redirects (`build`, `renamed`), source-parity (`seo`), review-rounds (our path for a page a comment names), import-lint (where a link goes, and how delivery would match it), safe-publish and project-outtake's `check-urls.mjs` (`unmangle`), progress-report and project-outtake (`kindOf`, `sectionOf`) |
-| `shared/pdf/render.mjs` | Markdown to PDF through pandoc and typst, with the brand kit; escapes list markers pandoc's typst writer leaves bare (`escapeMarkers`) | the `render-pdf.mjs` of project-intake, team-availability, import-lint, progress-report, project-outtake and review-rounds (each calls `cli()`; project-outtake's also reads `FLAGS` to find the Markdown); apply-starter and check-machine (brands) |
+| `shared/pdf/render.mjs` | Markdown to PDF through pandoc and typst, with the brand kit; escapes list markers pandoc's typst writer leaves bare (`escapeMarkers`) | the `render-pdf.mjs` of project-intake, team-availability, import-lint, progress-report, project-outtake and review-rounds (each calls `cli()`; project-outtake's and project-intake's also read `FLAGS`, to find the Markdown they check); apply-starter and check-machine (brands) |
 
 Each skill's `scripts/lib/` adds what only it needs: `legacy-redirects/scripts/lib/site.mjs` (the
 redirects config, rate-limited fetches, the site), `safe-publish/scripts/lib/eds.mjs` (the DA and
@@ -87,9 +89,13 @@ Document Format) and `rounds.mjs` (rounds, items, the record, a page's blocks an
 use a block), `import-lint/scripts/lib/site.mjs` (the site, its legacy origins, the blocks on
 origin/main, a paced read-only DA client) and `lint.mjs` (a document's links, images and blocks,
 what each will do on Edge Delivery Services, and the report),
-`project-outtake/scripts/lib/length.mjs` (the handover's length limits, which its `render-pdf.mjs`
-checks before rendering) and `pages.mjs` (what `facts.mjs` says about the site's pages, templates,
-blocks, forms and linked files, and which pages Lighthouse measures), and
+`project-intake/scripts/lib/plan-check.mjs` (what a work plan's text shouldn't say: a point left open
+in the body, a verdict on the weeks; its `render-pdf.mjs` prints the check after rendering),
+`progress-report/scripts/lib/tracker.mjs` (reads `PROGRESS.md`: its phases, milestones and what the
+client owes, with the statuses it knows), `project-outtake/scripts/lib/length.mjs` (the handover's
+length limits, which its `render-pdf.mjs` checks before rendering) and `pages.mjs` (what `facts.mjs`
+says about the site's pages, templates, blocks, forms and linked files, and which pages Lighthouse
+measures), and
 `migration-kickoff/scripts/lib/node-version.mjs` (the Node versions the tools need).
 `review-rounds/scripts/lib/testing.mjs` holds its tests' stand-ins.
 
@@ -154,8 +160,8 @@ Every request names itself with `DESKTOP_UA` or `MOBILE_UA` except those to Jira
   `claude plugin eval` can run on Windows, and one across a clock change with the script and the
   PDF, and a products batch as page-import leaves it, checked offline before upload
   (import-lint). Cases that ran against a client's site are kept outside the repository.
-- `team-availability/scripts/check.test.mjs` has no stand-ins: its time zones and clock changes
-  come from Node's own Intl data.
+- `team-availability/scripts/check.test.mjs` and `project-intake/scripts/schedule.test.mjs` have no
+  stand-ins: their time zones and clock changes come from Node's own Intl data.
 
 ## Adding a skill
 

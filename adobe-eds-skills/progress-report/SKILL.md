@@ -84,9 +84,11 @@ else happened in the span.
 
 For each row the evidence moves, change its status, date and evidence: a merged pull request, a
 section of pages that went live (give the count, "10 of 14 live"), a branch started, an item the
-client delivered (Received, from a log entry). The date is the evidence's (the merge, the publish,
-the log entry), not today's. A milestone is In progress once anything it needs has started. Add the
-new "Waiting on" items from the project log.
+client promised ("Pending: promised for 2026-11-06") or delivered ("Resolved: received 2026-10-27"),
+from a log entry. The date is the evidence's (the merge, the publish, the log entry), not today's. A
+milestone is In progress once anything it needs has started. Add the new "Waiting on" items from the
+project log, as Open. Keep the tracker's phase names as they are, numbered ones in an older tracker
+included.
 Leave a status that takes judgment as a question in your reply instead of setting it: Done for
 something the client hasn't seen, Blocked, or Dropped without a "Decided" entry behind it. The file
 stays uncommitted, so the person reviews the change before it goes in.
@@ -161,7 +163,7 @@ repository is public, so are the reports: save them outside it and ask the perso
   milestone is at risk is the person's call to make to the client, so ask in the talking points
   rather than writing it in.
 - **Quiet weeks.** One page is fine. Say what's in progress and what's waiting, and don't pad it.
-- **Long spans.** For a month or a phase, group pages by section and changes by workstream; the
+- **Long spans.** For a month or more, group pages by section and changes by phase; the
   tables get counts, not lists. The bullets still carry no dates: the subtitle has the period.
 - **Dates ahead.** "Next" says what we plan, not when it's done, unless the date is a target in
   PROGRESS.md.
